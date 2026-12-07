@@ -1,0 +1,515 @@
+<!doctype html>
+<html lang="zh-CN"><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>方寸纵横 · 双区作答</title>
+<style>
+*{box-sizing:border-box}body{margin:0;background:#08111d;color:#eef5ff;font:16px/1.55 system-ui,sans-serif}main{max-width:1540px;margin:auto;padding:24px}header{display:flex;justify-content:space-between;align-items:center;gap:12px;flex-wrap:wrap;margin-bottom:20px}h1,h2,p{margin:0}h1{font-size:clamp(30px,5vw,48px);letter-spacing:.12em}header p,.muted{color:#a0b4cd}#progress{color:#81e9d6;font-weight:700}.layout{display:grid;grid-template-columns:minmax(0,1fr) 320px;gap:16px}.panel{background:#101d2d;border:1px solid #31455e;border-radius:16px;padding:16px}canvas{display:block;width:100%;height:clamp(390px,70vh,820px);touch-action:none;cursor:grab;background:radial-gradient(ellipse,#1c3850,#0a1421 72%);border-radius:10px}canvas.dragging{cursor:grabbing}.row{display:flex;gap:8px;flex-wrap:wrap;margin:12px 0}button,select{border:1px solid #496580;border-radius:8px;background:#1a2b40;color:#f0f7ff;padding:8px 12px;font:inherit;cursor:pointer}button[aria-pressed=true]{border-color:#83f2d4}button:disabled{opacity:.42;cursor:default}button:focus-visible,select:focus-visible{outline:2px solid #83f2d4}#submit,#solve{background:#84ead0;color:#092b27;font-weight:750}.palette{display:grid;grid-template-columns:repeat(5,1fr);gap:5px;margin:12px 0}.palette button{padding:6px 2px;border-bottom:3px solid var(--route);font-size:13px}.palette button[aria-pressed=true]{background:var(--route);color:#091726;font-weight:800}#grid{display:grid;grid-template-columns:repeat(5,1fr);gap:4px;margin:12px 0}.cell{position:relative;aspect-ratio:1;padding:0;border:1px dashed #6c859e;border-radius:5px}.cell span{display:inline-grid;place-items:center;border-radius:50%;width:68%;aspect-ratio:1;background:#daebfb;color:#091b2c;font-weight:850}.cell .empty-ring{width:54%;background:transparent;border:2px solid #a8c5de}.cell.current{outline:2px solid white;outline-offset:-3px}.cell.wallE{border-right:3px solid white}.cell.wallS{border-bottom:3px solid white}.cell small{position:absolute;right:2px;bottom:0;color:white;font-size:11px}#status{min-height:3.1em;color:#a9f0de}details{margin-top:12px}summary{cursor:pointer}details p{margin-top:6px}.tools{display:flex;align-items:center;gap:10px;flex-wrap:wrap}@media(max-width:850px){main{padding:12px}.layout{grid-template-columns:1fr}.panel{padding:12px}}
+.layout{grid-template-columns:repeat(2,minmax(0,1fr))}.board-heading{display:flex;align-items:center;justify-content:space-between;gap:10px;margin-bottom:12px}.board-heading span{font-size:14px;color:#a0b4cd}.layout canvas{height:clamp(320px,54vh,620px)}#grid{max-width:320px}.answer-controls{margin-top:12px}
+.route-actions{display:flex;align-items:flex-start;justify-content:space-between;gap:10px}.route-actions button{flex:none;white-space:nowrap}.axis-legend{display:flex;gap:clamp(9px,2vw,23px);flex-wrap:wrap;margin:8px 0 0;color:#b7cadc;font-size:13px}
+.axis-legend span{white-space:nowrap}.axis-legend b{color:var(--axis);font:750 14px system-ui,sans-serif;margin-right:5px}
+@media(max-width:760px){.layout{grid-template-columns:1fr}}
+</style>
+
+<main><header><div><h1>方寸纵横</h1><p id="spec"></p></div><div class="tools"><select hidden id="boardSize"><option value="5" selected>5×5×5</option></select><div id="progress"></div><div class="muted">作答用时 <time id="timer" style="font-variant-numeric:tabular-nums">00:00</time></div></div></header>
+<div class="layout"><section class="panel"><div class="board-heading"><h2>立体题面</h2><span>仅观察</span></div><canvas id="referenceCube" aria-label="立体题面，显示全部数字和 X、Y、Z 坐标轴，只能观察"></canvas><div class="axis-legend" aria-label="坐标轴"><span><b style="--axis:#ff9c91">X</b>列方向</span><span><b style="--axis:#f6d185">Y</b>行方向</span><span><b style="--axis:#8cdfff">Z</b>层方向</span></div><div class="row"><button id="panMode" aria-pressed="false">平移模型</button><button id="resetView">还原视角</button><button id="newPuzzle">换一道题</button><button id="savePuzzle">保存此题</button></div><p class="muted">拖动旋转，滚轮缩放。按住 Shift 拖动或开启「平移模型」可平移。两侧视角独立，坐标轴从灯阵的同一个底角出发。</p></section>
+<section class="panel"><div class="board-heading"><h2>立体答题区</h2><span>对照题面作答</span></div><canvas id="cube" aria-label="立体答题区，按 X、Y、Z 坐标定位，点击无数字的格心连线，右键取消"></canvas><div class="axis-legend" aria-label="坐标轴"><span><b style="--axis:#ff9c91">X</b>列方向</span><span><b style="--axis:#f6d185">Y</b>行方向</span><span><b style="--axis:#8cdfff">Z</b>层方向</span></div><div class="answer-controls"><div class="palette" id="palette" role="group" aria-label="路径颜色"></div><div class="route-actions"><p id="status" role="status"></p><button id="undoRoute" type="button" disabled>撤销青绿一步</button></div><div class="tools"><label for="layer">Z 轴分层</label><select id="layer"></select></div><div id="grid"></div><p class="muted">分层图中 X 向右，Y 向下。实线和 ↑ / ↓ 标出阻隔墙。</p><div class="row"><button id="end">暂时收线</button><button id="undo">撤销最近操作</button><button id="clear">清空作答</button><button id="submit">提交判定</button></div><details><summary>游戏规则</summary><p>查看左侧的数字和隔墙，用坐标轴在右侧找到对应格。作答时先选路线颜色，再从右侧任一尚未使用的 1 号格起线，依次连到 10。右键可取消单格。切换颜色后，可单独撤销该路线的最后一步。可随时切换颜色，切回时从该路径的末端继续。数字之间可以经过空格。只能走到共用一个面的相邻格，禁止穿墙或重复占格。每种颜色各完成一条路径，所有格子恰好走一次。</p></details></div></section></div></main>
+<script id="savedPuzzle" type="application/json"></script>
+<script>
+'use strict';
+const byId=id=>document.getElementById(id);
+const canvas=byId('cube'),referenceCanvas=byId('referenceCube'),layer=byId('layer');
+const initialView=()=>({yaw:-0.53,pitch:0.48,zoom:1,offsetX:0,offsetY:0});
+const views=new Map([[referenceCanvas,initialView()],[canvas,initialView()]]);
+const axes=[
+ {key:'x',label:'X',color:'#ff9c91'},
+ {key:'y',label:'Y',color:'#f6d185'},
+ {key:'z',label:'Z',color:'#8cdfff'}
+];
+const colors=['#40c9a7','#7da4ff','#ffb868','#f783bd','#bbb0ff','#e8e26e'];
+const boardSize=byId('boardSize');
+const sizes=[5];
+let dimension,area,volume,cells;
+const adjacent=(a,b)=>Math.abs(a.x-b.x)+Math.abs(a.y-b.y)+Math.abs(a.z-b.z)===1;
+const edge=(a,b)=>Math.min(a,b)+':'+Math.max(a,b);
+let solution,segments,selection,history,selectedColor=0,done,numbers,walls,owner,projected=[],panMode=false,drag;
+let elapsedMs=0,started=false,runningSince=null;
+const embedded=readSnapshot(byId('savedPuzzle')?.textContent);
+const storageKey=()=>dimension===5?'fangcun-dual-play-v1':'fangcun-dual-play-v1:'+dimension;
+let preferred=5;
+try{preferred=Number(localStorage.getItem('fangcun-dual-play-size'));}catch{}
+
+function readSnapshot(raw){
+ try{
+  const data=JSON.parse(raw);
+  const size=data?.dimension??5;
+  if(data?.version===1&&sizes.includes(size)&&data.solution?.length===size&&data.numbers?.length===size*10&&Array.isArray(data.walls)&&Array.isArray(data.segments))return {...data,dimension:size};
+ }catch{}
+ return null;
+}
+function elapsed(){
+ return elapsedMs+(runningSince===null?0:performance.now()-runningSince);
+}
+function updateClock(){
+ const seconds=Math.floor(elapsed()/1000);
+ const pad=value=>String(value).padStart(2,'0');
+ const minutes=Math.floor(seconds/60);
+ byId('timer').textContent=minutes<60?pad(minutes)+':'+pad(seconds%60):pad(Math.floor(minutes/60))+':'+pad(minutes%60)+':'+pad(seconds%60);
+}
+function syncClock(){
+ if(started&&!done&&!document.hidden){
+  if(runningSince===null)runningSince=performance.now();
+ }else{
+  elapsedMs=elapsed();runningSince=null;
+ }
+ updateClock();
+}
+function snapshot(){
+
+ return {version:1,dimension,solution,numbers:[...numbers],walls:[...walls],segments,history,selection,selectedColor,done,elapsedMs:elapsed(),started,layer:layer.value};
+}
+function saveProgress(){
+ if(embedded)return;
+ try{localStorage.setItem(storageKey(),JSON.stringify(snapshot()));}catch{}
+}
+function restoreProgress(){
+ let saved=embedded;
+ if(!saved){try{saved=readSnapshot(localStorage.getItem(storageKey()));}catch{}}
+ if(!saved||saved.dimension!==dimension)return false;
+ ({solution,segments,selection,selectedColor,done}=saved);
+ numbers=new Map(saved.numbers);walls=new Set(saved.walls);
+ segments=segments.map(segment=>numbers.get(segment.path.at(-1))===1&&numbers.get(segment.path[0])!==1
+  ?{...segment,path:[...segment.path].reverse()}:segment);
+ if(selection!==null)selection=rootedPath()?.at(-1)??null;
+ elapsedMs=Number.isFinite(saved.elapsedMs)?Math.max(0,saved.elapsedMs):0;
+ started=saved.started===true||segments.length>0;runningSince=null;
+ history=Array.isArray(saved.history)?saved.history:[];layer.value=saved.layer;
+ render();
+ return true;
+}
+function downloadPuzzle(){
+ const exported=document.documentElement.cloneNode(true);
+ exported.querySelector('#savedPuzzle').textContent=JSON.stringify(snapshot());
+ exported.querySelector('#palette').replaceChildren();
+ exported.querySelector('#grid').replaceChildren();
+ const file=new Blob(['<!doctype html>\n',exported.outerHTML],{type:'text/html;charset=utf-8'});
+ const url=URL.createObjectURL(file);
+ const link=document.createElement('a');
+ link.href=url;link.download='方寸纵横-'+dimension+'×'+dimension+'×'+dimension+'.html';link.click();
+ setTimeout(()=>URL.revokeObjectURL(url),1000);
+ render('已导出当前题目和作答进度。');
+}
+function makePuzzle(){
+
+ const pattern=Array.from({length:area},(_,i)=>{
+  const row=Math.floor(i/dimension),column=i%dimension;
+  return row*dimension+(row%2?dimension-1-column:column);
+ });
+ const route=[];
+ for(let z=0;z<dimension;z++){
+  const order=z%2?[...pattern].reverse():pattern;
+  route.push(...order.map(id=>id+z*area));
+ }
+ for(let i=0;i<850;i++){
+  if(Math.random()<.5)route.reverse();
+  const options=[];
+  for(let j=2;j<volume;j++)if(adjacent(cells[route[0]],cells[route[j]]))options.push(j);
+  if(options.length){const j=options[Math.floor(Math.random()*options.length)];route.splice(0,j,...route.slice(0,j).reverse());}
+ }
+ numbers=new Map();walls=new Set();
+ solution=[];
+ const group=new Map();
+ for(let i=0;i<dimension;i++){
+  const part=route.slice(area*i,area*(i+1));
+  solution.push({color:i,path:part});
+  part.forEach(id=>group.set(id,i));
+  for(let n=1;n<=10;n++)numbers.set(part[Math.round((n-1)*(area-1)/9)],n);
+ }
+ const usedEdges=new Set(route.slice(1).map((id,i)=>edge(id,route[i])));
+ for(const a of cells)for(const b of cells){
+  if(a.id<b.id&&adjacent(a,b)&&!usedEdges.has(edge(a.id,b.id))&&Math.random()<(group.get(a.id)===group.get(b.id)?.18:.28))walls.add(edge(a.id,b.id));
+ }
+ elapsedMs=0;started=false;runningSince=null;
+ layer.value='0';segments=[];selection=null;history=[];selectedColor=0;done=false;render();
+}
+const colorNames=['青绿','蓝色','橙色','粉色','紫色','黄色'];
+const endpoints=path=>[path[0],path.at(-1)];
+const rootedPath=()=>segments.find(segment=>segment.color===selectedColor&&numbers.get(segment.path[0])===1)?.path;
+const sequence=path=>path.map(id=>numbers.get(id)).filter(n=>n!==undefined);
+function validFragment(path){
+ const digits=sequence(path);
+ const step=digits.length<2?1:digits[1]-digits[0];
+ if(Math.abs(step)!==1||digits.some((n,i)=>i&&n!==digits[i-1]+step))return false;
+ return path.every((id,i)=>{
+  const n=numbers.get(id);
+  return (n!==1&&n!==10)||i===0||i===path.length-1;
+ });
+}
+function complete(path){
+ const digits=sequence(path);
+ return digits.length===10&&endpoints(path).every(id=>[1,10].includes(numbers.get(id)))&&validFragment(path);
+}
+function solvedColors(){
+ return colors.slice(0,dimension).filter((_,color)=>{
+  const paths=segments.filter(segment=>segment.color===color);
+  return paths.length===1&&complete(paths[0].path);
+ }).length;
+}
+const colorButtons=colors.map((color,index)=>{
+ const button=document.createElement('button');
+ button.textContent=colorNames[index];button.style.setProperty('--route',color);
+ button.onclick=()=>{selectedColor=index;selection=rootedPath()?.at(-1)??null;render();};
+ byId('palette').append(button);
+ return button;
+});
+function saveStep(color){
+ const previous=color===undefined?segments:segments.filter(segment=>segment.color===color);
+ history.push({color,segments:previous,selection,selectedColor,layer:layer.value});
+}
+function lastRouteStep(){
+ for(let index=history.length-1;index>=0;index--){
+  const step=history[index];
+  if(step.color===undefined)break;
+  if(step.color===selectedColor)return index;
+ }
+ return -1;
+}
+function render(message){
+ owner=new Map();
+ segments.forEach((segment,index)=>segment.path.forEach(id=>owner.set(id,index)));
+ const solved=solvedColors();
+ byId('progress').textContent=owner.size+' / '+volume+' 格 · '+solved+' / '+dimension+' 条路径';
+ byId('status').textContent=message??(done?'完成挑战！全部 '+volume+' 格均已覆盖。':selection===null?rootedPath()?'已暂时收线。点击路径末端继续。':'已选'+colorNames[selectedColor]+'。对照左侧，点击起点所在格。':numbers.get(selection)===10?'已到终点，可以切换颜色。':'沿相邻格继续，按顺序连接数字。');
+ colorButtons.forEach((button,i)=>button.setAttribute('aria-pressed',String(i===selectedColor)));
+ byId('end').disabled=done||selection===null;
+ byId('undo').disabled=!history.length;
+ byId('undoRoute').textContent='撤销'+colorNames[selectedColor]+'一步';
+ byId('undoRoute').disabled=lastRouteStep()===-1&&!rootedPath();
+ byId('clear').disabled=!owner.size;
+ byId('submit').disabled=done||!owner.size;
+ drawGrid();draw();
+ syncClock();saveProgress();
+}
+function pick(id){
+ if(done)return;
+ const targetIndex=owner.get(id);
+ const target=segments[targetIndex];
+ if(target&&target.color!==selectedColor)return render('该格已属于'+colorNames[target.color]+'，请先切换颜色。');
+ const rooted=rootedPath();
+ if(rooted&&selection===null){
+  if(id!==rooted.at(-1))return render('请点击这条路径的末端继续。');
+  selection=id;layer.value=String(cells[id].z);return render();
+ }
+ if(!rooted){
+  if(target||numbers.get(id)!==1)return render('每条路径只能从未占用的数字 1 开始。');
+  saveStep(selectedColor);started=true;segments=[...segments,{color:selectedColor,path:[id]}];selection=id;
+  layer.value=String(cells[id].z);return render();
+ }
+ const sourceIndex=owner.get(selection);
+ if(numbers.get(selection)===10)return render('这条路径已到终点，请切换颜色。');
+ if(targetIndex===sourceIndex)return render('这条路径已经经过该格。');
+ if(target&&id!==target.path[0])return render('请接到同色保留线段的起点。');
+ if(!adjacent(cells[selection],cells[id]))return render('请选择相邻格。');
+ if(walls.has(edge(selection,id)))return render('两格之间有阻隔墙。');
+ const prefix=rooted;
+ const suffix=target?.path??[id];
+ const joined=[...prefix,...suffix];
+ if(!validFragment(joined)||sequence(joined).some((digit,index)=>digit!==index+1))return render('请从 1 开始按数字顺序连到 10。');
+ saveStep(selectedColor);
+ segments=segments.filter((_,index)=>index!==sourceIndex&&index!==targetIndex);
+ segments.push({color:selectedColor,path:joined});
+ selection=joined.at(-1);layer.value=String(cells[selection].z);render();
+}
+function removeCell(id){
+ const index=owner.get(id);
+ if(index===undefined)return;
+ const {color,path}=segments[index];
+ const position=path.indexOf(id);
+ const remaining=[path.slice(0,position),path.slice(position+1)]
+  .filter(part=>part.length)
+  .map(part=>({color,path:part}));
+ saveStep(color);
+ segments=[...segments.slice(0,index),...remaining,...segments.slice(index+1)];
+ if(color===selectedColor)selection=selection===null?null:rootedPath()?.at(-1)??null;
+ done=false;
+ render('已取消该格，可以撤销恢复。');
+}
+function drawGrid(){
+
+ const grid=byId('grid');grid.replaceChildren();
+ const z=Number(layer.value);
+ for(const c of cells.slice(z*area,z*area+area)){
+  const b=document.createElement('button');b.className='cell';
+  b.setAttribute('aria-label','第 '+(c.y+1)+' 行、第 '+(c.x+1)+' 列');
+  const label=document.createElement('span');
+  label.className='empty-ring';label.setAttribute('aria-hidden','true');
+  b.append(label);
+  if(owner.has(c.id))b.style.background=colors[segments[owner.get(c.id)]?.color]+'88';
+  if(selection===c.id)b.classList.add('current');
+  if(c.x<dimension-1&&walls.has(edge(c.id,c.id+1)))b.classList.add('wallE');
+  if(c.y<dimension-1&&walls.has(edge(c.id,c.id+dimension)))b.classList.add('wallS');
+  const barriers=(c.z<dimension-1&&walls.has(edge(c.id,c.id+area))?'↑':'')+(c.z>0&&walls.has(edge(c.id,c.id-area))?'↓':'');
+  if(barriers){const mark=document.createElement('small');mark.textContent=barriers;b.append(mark);}
+  b.addEventListener('click',()=>pick(c.id));
+  b.addEventListener('contextmenu',event=>{event.preventDefault();removeCell(c.id);});
+  grid.append(b);
+ }
+}
+function draw(){
+ drawBoard(referenceCanvas,true);
+ drawBoard(canvas,false);
+}
+function projectAxes(project,dimension){
+ const corner={x:-.5,y:-.5,z:-.5};
+ return {
+  origin:project(corner.x,corner.y,corner.z),
+  directions:axes.map(axis=>{
+   const end={...corner,[axis.key]:dimension-.07};
+   return {...axis,tip:project(end.x,end.y,end.z)};
+  })
+ };
+}
+function drawAxes(kit,projected,width,height){
+ const {origin,directions}=projected;
+ kit.save();
+ kit.setLineDash([]);
+ kit.lineCap='round';
+ kit.textAlign='center';kit.textBaseline='middle';kit.font='800 14px system-ui,sans-serif';
+ for(const {label,color,tip} of directions){
+  const dx=tip.x-origin.x,dy=tip.y-origin.y;
+  const length=Math.hypot(dx,dy);
+  const ux=length>4?dx/length:0,uy=length>4?dy/length:-1;
+  kit.beginPath();kit.moveTo(origin.x,origin.y);kit.lineTo(tip.x,tip.y);
+  kit.strokeStyle='#081422';kit.lineWidth=5;kit.stroke();
+  kit.strokeStyle=color;kit.lineWidth=2;kit.stroke();
+  if(length>12){
+   kit.beginPath();kit.moveTo(tip.x,tip.y);
+   kit.lineTo(tip.x-10*ux-4*uy,tip.y-10*uy+4*ux);
+   kit.lineTo(tip.x-10*ux+4*uy,tip.y-10*uy-4*ux);
+   kit.closePath();kit.fillStyle=color;kit.fill();
+  }
+  if(tip.x<-4||tip.y<-4||tip.x>width+4||tip.y>height+4)continue;
+  const x=Math.max(13,Math.min(width-13,tip.x+15*ux));
+  const y=Math.max(13,Math.min(height-13,tip.y+15*uy));
+  kit.beginPath();kit.arc(x,y,10.5,0,Math.PI*2);
+  kit.fillStyle='#101e30';kit.fill();kit.stroke();
+  kit.fillStyle=color;kit.fillText(label,x,y+.3);
+ }
+ kit.beginPath();kit.arc(origin.x,origin.y,3.3,0,Math.PI*2);
+ kit.fillStyle='#e7f5fb';kit.fill();
+ kit.restore();
+}
+function drawBoard(surface,reference){
+ const kit=surface.getContext('2d');
+ const {yaw,pitch,zoom,offsetX,offsetY}=views.get(surface);
+ const w=surface.clientWidth,h=surface.clientHeight,dpr=devicePixelRatio||1;
+ if(!w||!h)return;
+ surface.width=Math.round(w*dpr);surface.height=Math.round(h*dpr);kit.setTransform(dpr,0,0,dpr,0,0);
+ const size=Math.min(w,h)/(dimension+5.2)*zoom;
+ const cameraDistance=dimension*2.4;
+ function project(x,y,z){
+  const center=(dimension-1)/2; x-=center;y-=center;z-=center;
+  const u=x*Math.cos(yaw)-y*Math.sin(yaw),v=x*Math.sin(yaw)+y*Math.cos(yaw);
+  const depth=v*Math.cos(pitch)+z*Math.sin(pitch);
+  const scale=cameraDistance/(cameraDistance-depth);
+  return {x:w/2+offsetX+u*size*scale,y:h*.475+offsetY+(v*Math.sin(pitch)-z*Math.cos(pitch))*size*scale,depth,scale};
+ }
+const positions=cells.map(c=>{
+ const p=project(c.x,c.y,c.z);
+ const radius=Math.max(8,size*.18);
+ return {...p,id:c.id,radius:radius*p.scale};
+}).sort((a,b)=>a.depth-b.depth);
+ if(!reference)projected=positions;
+ const points=new Map(positions.map(p=>[p.id,p]));
+ const scene=[];
+ function addLine(a,b,color,width){
+  scene.push({depth:(a.depth+b.depth)/2,paint:()=>line(a,b,color,width)});
+ }
+ function line(a,b,color,width){kit.beginPath();kit.moveTo(a.x,a.y);kit.lineTo(b.x,b.y);kit.strokeStyle=color;kit.lineWidth=width;kit.stroke();}
+ for(const c of cells){
+  for(const axis of ['x','y','z']){
+   if(c[axis]===dimension-1)continue;
+   const stride={x:1,y:dimension,z:area}[axis],a=points.get(c.id),b=points.get(c.id+stride);
+   if(!walls.has(edge(c.id,c.id+stride)))continue;
+   const other=['x','y','z'].filter(key=>key!==axis);
+   const corners=[[-1,-1],[1,-1],[1,1],[-1,1]].map(([p,q])=>{
+    const v={...c};v[axis]+=.5;v[other[0]]+=.24*p;v[other[1]]+=.24*q;return project(v.x,v.y,v.z);
+   });
+   scene.push({depth:(a.depth+b.depth)/2,paint:()=>{
+    kit.beginPath();corners.forEach((p,i)=>i?kit.lineTo(p.x,p.y):kit.moveTo(p.x,p.y));kit.closePath();
+    kit.fillStyle='#c1e2ff22';kit.fill();kit.strokeStyle='#d0e6ff99';kit.lineWidth=1;kit.stroke();
+   }});
+  }
+ }
+for(const axis of ['x','y','z']){
+ const others=['x','y','z'].filter(key=>key!==axis);
+ for(let u=0;u<=dimension;u++)for(let v=0;v<=dimension;v++){
+  const ends=[-.5,dimension-.5].map(t=>{
+   const vertex={[axis]:t,[others[0]]:u-.5,[others[1]]:v-.5};
+   return project(vertex.x,vertex.y,vertex.z);
+  });
+  const outer=(u===0||u===dimension)&&(v===0||v===dimension);
+  if(outer){
+   const front=ends[0].depth+ends[1].depth>=0;
+   line(...ends,front?'#7194b3e8':'#45627ed0',front?1.8:1.35);
+  }else{
+   kit.setLineDash([3,4]);line(...ends,'#91b4d34a',1);kit.setLineDash([]);
+  }
+ }
+}
+if(!reference)segments.forEach(({path,color})=>path.slice(1).forEach((id,j)=>addLine(points.get(path[j]),points.get(id),colors[color],4)));
+ for(const p of positions)scene.push({depth:p.depth,paint:()=>{
+const n=reference?numbers.get(p.id):undefined;
+const color=reference?undefined:colors[segments[owner.get(p.id)]?.color];
+const selected=!reference&&selection===p.id;
+const r=p.radius;
+kit.beginPath();kit.arc(p.x,p.y,r,0,Math.PI*2);
+if(n!==undefined){kit.fillStyle=color??'#d9f3ff';kit.fill();}
+else if(color){kit.fillStyle=color+'44';kit.fill();}
+kit.strokeStyle=selected?'white':color??'#aac6dc';
+kit.lineWidth=selected?3:1.5;kit.stroke();
+if(n!==undefined){
+ kit.fillStyle='#10233b';kit.textAlign='center';kit.textBaseline='middle';
+ kit.font='bold '+Math.max(11,Math.min(20,r*1.12))+'px system-ui';
+ kit.fillText(n,p.x,p.y);
+}
+ }});
+ scene.sort((a,b)=>a.depth-b.depth).forEach(item=>item.paint());
+ drawAxes(kit,projectAxes(project,dimension),w,h);
+}
+function cellAtPointer(event){
+ const rect=canvas.getBoundingClientRect();
+ const distance=p=>Math.hypot(event.clientX-rect.left-p.x,event.clientY-rect.top-p.y);
+ const frontToBack=[...projected].reverse();
+ return frontToBack.find(p=>distance(p)<=p.radius)??frontToBack.find(p=>distance(p)<=p.radius+4);
+}
+for(const surface of [referenceCanvas,canvas]){
+surface.addEventListener('pointerdown',event=>{
+ if(event.button!==0)return;
+ drag={surface,x:event.clientX,y:event.clientY,...views.get(surface),pan:panMode||event.shiftKey};
+ surface.setPointerCapture(event.pointerId);
+});
+surface.addEventListener('pointermove',event=>{
+ if(drag?.surface!==surface)return;
+ const dx=event.clientX-drag.x,dy=event.clientY-drag.y;
+ if(Math.hypot(dx,dy)>5)drag.moved=true;
+ if(!drag.moved)return;
+ surface.classList.add('dragging');
+ const view=views.get(surface);
+ if(drag.pan){
+  view.offsetX=drag.offsetX+dx;view.offsetY=drag.offsetY+dy;
+ }else{
+  view.yaw=drag.yaw-dx*.01;view.pitch=Math.max(-1.4,Math.min(1.4,drag.pitch+dy*.01));
+ }
+ draw();
+});
+surface.addEventListener('pointerup',event=>{
+ if(event.button!==0)return;
+ if(surface===canvas&&drag&&!drag.moved){
+  const hit=cellAtPointer(event);
+  if(hit)pick(hit.id);
+ }
+ drag=null;surface.classList.remove('dragging');
+});
+surface.addEventListener('lostpointercapture',()=>{drag=null;surface.classList.remove('dragging');});
+}
+canvas.addEventListener('contextmenu',event=>{
+ event.preventDefault();
+ const hit=cellAtPointer(event);
+ if(hit)removeCell(hit.id);
+});
+for(const surface of [referenceCanvas,canvas])surface.addEventListener('wheel',e=>{e.preventDefault();const view=views.get(surface);view.zoom=Math.max(.6,Math.min(2,view.zoom*Math.exp(-e.deltaY*.001)));draw();},{passive:false});
+byId('panMode').onclick=()=>{
+ panMode=!panMode;
+ byId('panMode').setAttribute('aria-pressed',String(panMode));
+};
+byId('resetView').onclick=()=>{for(const surface of views.keys())views.set(surface,initialView());draw();};
+byId('newPuzzle').onclick=()=>{if(!owner.size||done||confirm('换题会清除当前作答，继续吗？'))makePuzzle();};
+byId('end').onclick=()=>{selection=null;render();};
+function restoreStep(index){
+ const previous=history[index];
+ if(!previous)return false;
+ if(previous.color===undefined){
+  segments=previous.segments;
+ }else{
+  const conflict=previous.segments.some(({path})=>path.some(id=>{
+   const occupant=segments[owner.get(id)];
+   return occupant&&occupant.color!==previous.color;
+  }));
+  if(conflict){
+   render('这一步需要恢复的格子已被其他颜色占用。');
+   return false;
+  }
+  segments=[...segments.filter(segment=>segment.color!==previous.color),...previous.segments];
+ }
+ history.splice(index,1);
+ done=false;
+ return true;
+}
+byId('undoRoute').onclick=()=>{
+ const index=lastRouteStep();
+ if(index>=0){
+  if(!restoreStep(index))return;
+ }else{
+  // Older saves have a route but no action history. Its last cell is the available undo.
+  const path=rootedPath();
+  if(!path)return;
+  const segment=segments.find(item=>item.path===path);
+  segments=segments.filter(item=>item!==segment);
+  if(path.length>1)segments.push({...segment,path:path.slice(0,-1)});
+  done=false;
+ }
+ selection=rootedPath()?.at(-1)??null;
+ if(selection!==null)layer.value=String(cells[selection].z);
+ render('已撤销'+colorNames[selectedColor]+'路线的最新一步。');
+};
+byId('undo').onclick=()=>{
+ const index=history.length-1,previous=history[index];
+ if(!restoreStep(index))return;
+ selectedColor=previous.selectedColor;
+ selection=previous.selection===null?null:rootedPath()?.at(-1)??null;
+ layer.value=selection!==null?String(cells[selection].z):previous.layer;
+ render();
+};
+byId('clear').onclick=()=>{saveStep();segments=[];selection=null;done=false;render();};
+byId('submit').onclick=()=>{
+ const solved=solvedColors();
+ done=owner.size===volume&&solved===dimension;
+ render(done?undefined:solved<dimension?'每种颜色都须接成一条从 1 到 10 的完整路径。':'还有 '+(volume-owner.size)+' 格未覆盖。');
+};
+layer.onchange=()=>{drawGrid();saveProgress();};
+byId('savePuzzle').onclick=downloadPuzzle;
+function openBoard(size){
+ dimension=size;area=size*size;volume=area*size;
+ cells=Array.from({length:volume},(_,id)=>({id,x:id%size,y:Math.floor(id/size)%size,z:Math.floor(id/area)}));
+ boardSize.value=String(size);
+ boardSize.disabled=Boolean(embedded);
+ byId('spec').textContent=size+'×'+size+'×'+size+' 灯阵 · '+(size*10)+' 盏数字灯 · '+size+' 条路径';
+ byId('grid').style.gridTemplateColumns='repeat('+size+',1fr)';
+ byId('palette').style.gridTemplateColumns='repeat('+size+',1fr)';
+ colorButtons.forEach((button,index)=>{button.hidden=index>=size;});
+ layer.replaceChildren();
+ for(let i=0;i<size;i++){
+  const option=document.createElement('option');
+  option.value=String(i);
+  option.textContent=['底层','底层上方','中层','顶层下方','顶层'][i];
+  layer.append(option);
+ }
+ for(const surface of views.keys())views.set(surface,initialView());
+ if(!restoreProgress())makePuzzle();
+}
+boardSize.onchange=()=>{
+ const next=Number(boardSize.value);
+ if(!sizes.includes(next)||embedded)return;
+ try{localStorage.setItem('fangcun-dual-play-size',String(next));}catch{}
+ saveProgress();openBoard(next);
+};
+openBoard(embedded?.dimension??(sizes.includes(preferred)?preferred:5));
+const observer=new ResizeObserver(draw);
+observer.observe(canvas);observer.observe(referenceCanvas);
+setInterval(()=>{
+ if(runningSince!==null){updateClock();saveProgress();}
+},1000);
+document.addEventListener('visibilitychange',()=>{syncClock();saveProgress();});
+window.addEventListener('pagehide',saveProgress);
+
+</script>
+</html>
