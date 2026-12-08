@@ -4,14 +4,14 @@
 <style>
 *{box-sizing:border-box}body{margin:0;background:#08111d;color:#eef5ff;font:16px/1.55 system-ui,sans-serif}main{max-width:1540px;margin:auto;padding:24px}header{display:flex;justify-content:space-between;align-items:center;gap:12px;flex-wrap:wrap;margin-bottom:20px}h1,h2,p{margin:0}h1{font-size:clamp(30px,5vw,48px);letter-spacing:.12em}header p,.muted{color:#a0b4cd}#progress{color:#81e9d6;font-weight:700}.layout{display:grid;grid-template-columns:minmax(0,1fr) 320px;gap:16px}.panel{background:#101d2d;border:1px solid #31455e;border-radius:16px;padding:16px}canvas{display:block;width:100%;height:clamp(390px,70vh,820px);touch-action:none;cursor:grab;background:radial-gradient(ellipse,#1c3850,#0a1421 72%);border-radius:10px}canvas.dragging{cursor:grabbing}.row{display:flex;gap:8px;flex-wrap:wrap;margin:12px 0}button,select{border:1px solid #496580;border-radius:8px;background:#1a2b40;color:#f0f7ff;padding:8px 12px;font:inherit;cursor:pointer}button[aria-pressed=true]{border-color:#83f2d4}button:disabled{opacity:.42;cursor:default}button:focus-visible,select:focus-visible{outline:2px solid #83f2d4}#submit,#solve{background:#84ead0;color:#092b27;font-weight:750}.palette{display:grid;grid-template-columns:repeat(5,1fr);gap:5px;margin:12px 0}.palette button{padding:6px 2px;border-bottom:3px solid var(--route);font-size:13px}.palette button[aria-pressed=true]{background:var(--route);color:#091726;font-weight:800}#grid{display:grid;grid-template-columns:repeat(5,1fr);gap:4px;margin:12px 0}.cell{position:relative;aspect-ratio:1;padding:0;border:1px dashed #6c859e;border-radius:5px}.cell span{display:inline-grid;place-items:center;border-radius:50%;width:68%;aspect-ratio:1;background:#daebfb;color:#091b2c;font-weight:850}.cell .empty-ring{width:54%;background:transparent;border:2px solid #a8c5de}.cell.current{outline:2px solid white;outline-offset:-3px}.cell.wallE{border-right:3px solid white}.cell.wallS{border-bottom:3px solid white}.cell small{position:absolute;right:2px;bottom:0;color:white;font-size:11px}#status{min-height:3.1em;color:#a9f0de}details{margin-top:12px}summary{cursor:pointer}details p{margin-top:6px}.tools{display:flex;align-items:center;gap:10px;flex-wrap:wrap}@media(max-width:850px){main{padding:12px}.layout{grid-template-columns:1fr}.panel{padding:12px}}
 .layout{grid-template-columns:repeat(2,minmax(0,1fr))}.board-heading{display:flex;align-items:center;justify-content:space-between;gap:10px;margin-bottom:12px}.board-heading span{font-size:14px;color:#a0b4cd}.layout canvas{height:clamp(320px,54vh,620px)}#grid{max-width:320px}.answer-controls{margin-top:12px}
-.route-actions{display:flex;align-items:flex-start;justify-content:space-between;gap:10px}.route-actions button{flex:none;white-space:nowrap}.axis-legend{display:flex;gap:clamp(9px,2vw,23px);flex-wrap:wrap;margin:8px 0 0;color:#b7cadc;font-size:13px}
+#demo{padding:6px 12px;font-size:14px;font-weight:750;color:#a2f0dc;border-color:#4e978a;white-space:nowrap}#demo[aria-pressed=true]{color:#0b312b;background:#84ead0;border-color:#84ead0}.cell:disabled{opacity:1}.route-actions{display:flex;align-items:flex-start;justify-content:space-between;gap:10px}.route-actions button{flex:none;white-space:nowrap}.axis-legend{display:flex;gap:clamp(9px,2vw,23px);flex-wrap:wrap;margin:8px 0 0;color:#b7cadc;font-size:13px}
 .axis-legend span{white-space:nowrap}.axis-legend b{color:var(--axis);font:750 14px system-ui,sans-serif;margin-right:5px}
 @media(max-width:760px){.layout{grid-template-columns:1fr}}
 </style>
 
 <main><header><div><h1>方寸纵横</h1><p id="spec"></p></div><div class="tools"><select hidden id="boardSize"><option value="5" selected>5×5×5</option></select><div id="progress"></div><div class="muted">作答用时 <time id="timer" style="font-variant-numeric:tabular-nums">00:00</time></div></div></header>
 <div class="layout"><section class="panel"><div class="board-heading"><h2>立体题面</h2><span>仅观察</span></div><canvas id="referenceCube" aria-label="立体题面，显示全部数字和 X、Y、Z 坐标轴，只能观察"></canvas><div class="axis-legend" aria-label="坐标轴"><span><b style="--axis:#ff9c91">X</b>列方向</span><span><b style="--axis:#f6d185">Y</b>行方向</span><span><b style="--axis:#8cdfff">Z</b>层方向</span></div><div class="row"><button id="panMode" aria-pressed="false">平移模型</button><button id="resetView">还原视角</button><button id="newPuzzle">换一道题</button><button id="savePuzzle">保存此题</button></div><p class="muted">拖动旋转，滚轮缩放。按住 Shift 拖动或开启「平移模型」可平移。两侧视角独立，坐标轴从灯阵的同一个底角出发。</p></section>
-<section class="panel"><div class="board-heading"><h2>立体答题区</h2><span>对照题面作答</span></div><canvas id="cube" aria-label="立体答题区，按 X、Y、Z 坐标定位，点击无数字的格心连线，右键取消"></canvas><div class="axis-legend" aria-label="坐标轴"><span><b style="--axis:#ff9c91">X</b>列方向</span><span><b style="--axis:#f6d185">Y</b>行方向</span><span><b style="--axis:#8cdfff">Z</b>层方向</span></div><div class="answer-controls"><div class="palette" id="palette" role="group" aria-label="路径颜色"></div><div class="route-actions"><p id="status" role="status"></p><button id="undoRoute" type="button" disabled>撤销青绿一步</button></div><div class="tools"><label for="layer">Z 轴分层</label><select id="layer"></select></div><div id="grid"></div><p class="muted">分层图中 X 向右，Y 向下。实线和 ↑ / ↓ 标出阻隔墙。</p><div class="row"><button id="end">暂时收线</button><button id="undo">撤销最近操作</button><button id="clear">清空作答</button><button id="submit">提交判定</button></div><details><summary>游戏规则</summary><p>查看左侧的数字和隔墙，用坐标轴在右侧找到对应格。作答时先选路线颜色，再从右侧任一尚未使用的 1 号格起线，依次连到 10。右键可取消单格。切换颜色后，可单独撤销该路线的最后一步。可随时切换颜色，切回时从该路径的末端继续。数字之间可以经过空格。只能走到共用一个面的相邻格，禁止穿墙或重复占格。每种颜色各完成一条路径，所有格子恰好走一次。</p></details></div></section></div></main>
+<section class="panel"><div class="board-heading"><h2>立体答题区</h2><button id="demo" type="button" aria-pressed="false">演示解题</button></div><canvas id="cube" aria-label="立体答题区，按 X、Y、Z 坐标定位，点击无数字的格心连线，右键取消"></canvas><div class="axis-legend" aria-label="坐标轴"><span><b style="--axis:#ff9c91">X</b>列方向</span><span><b style="--axis:#f6d185">Y</b>行方向</span><span><b style="--axis:#8cdfff">Z</b>层方向</span></div><div class="answer-controls"><div class="palette" id="palette" role="group" aria-label="路径颜色"></div><div class="route-actions"><p id="status" role="status"></p><button id="undoRoute" type="button" disabled>撤销青绿一步</button></div><div class="tools"><label for="layer">Z 轴分层</label><select id="layer"></select></div><div id="grid"></div><p class="muted">分层图中 X 向右，Y 向下。实线和 ↑ / ↓ 标出阻隔墙。</p><div class="row"><button id="end">暂时收线</button><button id="undo">撤销最近操作</button><button id="clear">清空作答</button><button id="submit">提交判定</button></div><details><summary>游戏规则</summary><p>查看左侧的数字和隔墙，用坐标轴在右侧找到对应格。作答时先选路线颜色，再从右侧任一尚未使用的 1 号格起线，依次连到 10。右键可取消单格。切换颜色后，可单独撤销该路线的最后一步。可随时切换颜色，切回时从该路径的末端继续。数字之间可以经过空格。只能走到共用一个面的相邻格，禁止穿墙或重复占格。每种颜色各完成一条路径，所有格子恰好走一次。</p></details></div></section></div></main>
 <script id="savedPuzzle" type="application/json"></script>
 <script>
 'use strict';
@@ -32,6 +32,8 @@ const adjacent=(a,b)=>Math.abs(a.x-b.x)+Math.abs(a.y-b.y)+Math.abs(a.z-b.z)===1;
 const edge=(a,b)=>Math.min(a,b)+':'+Math.max(a,b);
 let solution,segments,selection,history,selectedColor=0,done,numbers,walls,owner,projected=[],panMode=false,drag;
 let elapsedMs=0,started=false,runningSince=null;
+let demo=null;
+const demoCellMs=105;
 const embedded=readSnapshot(byId('savedPuzzle')?.textContent);
 const storageKey=()=>dimension===5?'fangcun-dual-play-v1':'fangcun-dual-play-v1:'+dimension;
 let preferred=5;
@@ -55,7 +57,7 @@ function updateClock(){
  byId('timer').textContent=minutes<60?pad(minutes)+':'+pad(seconds%60):pad(Math.floor(minutes/60))+':'+pad(minutes%60)+':'+pad(seconds%60);
 }
 function syncClock(){
- if(started&&!done&&!document.hidden){
+ if(started&&!done&&!demo&&!document.hidden){
   if(runningSince===null)runningSince=performance.now();
  }else{
   elapsedMs=elapsed();runningSince=null;
@@ -172,24 +174,83 @@ function lastRouteStep(){
  }
  return -1;
 }
-function render(message){
- owner=new Map();
- segments.forEach((segment,index)=>segment.path.forEach(id=>owner.set(id,index)));
- const solved=solvedColors();
- byId('progress').textContent=owner.size+' / '+volume+' 格 · '+solved+' / '+dimension+' 条路径';
- byId('status').textContent=message??(done?'完成挑战！全部 '+volume+' 格均已覆盖。':selection===null?rootedPath()?'已暂时收线。点击路径末端继续。':'已选'+colorNames[selectedColor]+'。对照左侧，点击起点所在格。':numbers.get(selection)===10?'已到终点，可以切换颜色。':'沿相邻格继续，按顺序连接数字。');
- colorButtons.forEach((button,i)=>button.setAttribute('aria-pressed',String(i===selectedColor)));
- byId('end').disabled=done||selection===null;
- byId('undo').disabled=!history.length;
+function indexOwners(routes){
+ const indexed=new Map();
+ routes.forEach((segment,index)=>segment.path.forEach(id=>indexed.set(id,index)));
+ return indexed;
+}
+function renderHud(message){
+ const demoActive=demo!==null;
+ const completeDemo=demoActive&&demo.owner.size===volume;
+ const filled=demoActive?demo.owner.size:owner.size;
+ const solved=demoActive?demo.completed:solvedColors();
+ byId('progress').textContent=(demoActive?'演示 · ':'')+filled+' / '+volume+' 格 · '+solved+' / '+dimension+' 条路径';
+ const status=demoActive
+  ?completeDemo?'演示完成。五条路线已走遍全部格子。':'正在演示'+colorNames[demo.color]+'路线。'
+  :message??(done?'完成挑战！全部 '+volume+' 格均已覆盖。':selection===null?rootedPath()?'已暂时收线。点击路径末端继续。':'已选'+colorNames[selectedColor]+'。对照左侧，点击起点所在格。':numbers.get(selection)===10?'已到终点，可以切换颜色。':'沿相邻格继续，按顺序连接数字。');
+ if(byId('status').textContent!==status)byId('status').textContent=status;
+ colorButtons.forEach((button,i)=>{
+  button.disabled=demoActive;
+  button.setAttribute('aria-pressed',String(i===(demoActive?demo.color:selectedColor)));
+ });
+ byId('demo').textContent=demoActive?(completeDemo?'返回作答':'停止演示'):'演示解题';
+ byId('demo').setAttribute('aria-pressed',String(demoActive));
+ byId('end').disabled=demoActive||done||selection===null;
+ byId('undo').disabled=demoActive||!history.length;
  byId('undoRoute').textContent='撤销'+colorNames[selectedColor]+'一步';
- byId('undoRoute').disabled=lastRouteStep()===-1&&!rootedPath();
- byId('clear').disabled=!owner.size;
- byId('submit').disabled=done||!owner.size;
+ byId('undoRoute').disabled=demoActive||(lastRouteStep()===-1&&!rootedPath());
+ byId('clear').disabled=demoActive||!owner.size;
+ byId('submit').disabled=demoActive||done||!owner.size;
+ byId('newPuzzle').disabled=demoActive;
+ byId('savePuzzle').disabled=demoActive;
+}
+function render(message){
+ owner=indexOwners(segments);
+ renderHud(message);
  drawGrid();draw();
  syncClock();saveProgress();
 }
+function revealSolution(count){
+ let remaining=count,completed=0;
+ const revealed=[];
+ for(const {color,path} of solution){
+  if(remaining<=0)break;
+  const visiblePath=path.slice(0,remaining);
+  revealed.push({color,path:visiblePath});
+  remaining-=visiblePath.length;
+  if(visiblePath.length===path.length)completed++;
+ }
+ const current=revealed.at(-1);
+ Object.assign(demo,{
+  segments:revealed,owner:indexOwners(revealed),completed,
+  color:current.color,selection:current.path.at(-1)
+ });
+}
+function tickDemo(now){
+ if(!demo)return;
+ if(demo.previousTime!==null)demo.elapsed+=now-demo.previousTime;
+ demo.previousTime=now;
+ const count=Math.min(volume,1+Math.floor(demo.elapsed/demoCellMs));
+ if(count>demo.owner.size){
+  revealSolution(count);
+  renderHud();drawGrid();drawBoard(canvas,false);
+ }
+ demo.frame=count<volume?requestAnimationFrame(tickDemo):null;
+}
+byId('demo').onclick=()=>{
+ if(demo){
+  if(demo.frame!==null)cancelAnimationFrame(demo.frame);
+  demo=null;
+  render('已返回原来的作答进度。');
+  return;
+ }
+ demo={frame:null,previousTime:null,elapsed:0};
+ revealSolution(1);
+ render();
+ demo.frame=requestAnimationFrame(tickDemo);
+};
 function pick(id){
- if(done)return;
+ if(done||demo)return;
  const targetIndex=owner.get(id);
  const target=segments[targetIndex];
  if(target&&target.color!==selectedColor)return render('该格已属于'+colorNames[target.color]+'，请先切换颜色。');
@@ -219,6 +280,7 @@ function pick(id){
  selection=joined.at(-1);layer.value=String(cells[selection].z);render();
 }
 function removeCell(id){
+ if(demo)return;
  const index=owner.get(id);
  if(index===undefined)return;
  const {color,path}=segments[index];
@@ -236,14 +298,16 @@ function drawGrid(){
 
  const grid=byId('grid');grid.replaceChildren();
  const z=Number(layer.value);
+ const routes=demo?.segments??segments,occupied=demo?.owner??owner;
+ const active=demo?demo.selection:selection;
  for(const c of cells.slice(z*area,z*area+area)){
-  const b=document.createElement('button');b.className='cell';
+  const b=document.createElement('button');b.className='cell';b.disabled=demo!==null;
   b.setAttribute('aria-label','第 '+(c.y+1)+' 行、第 '+(c.x+1)+' 列');
   const label=document.createElement('span');
   label.className='empty-ring';label.setAttribute('aria-hidden','true');
   b.append(label);
-  if(owner.has(c.id))b.style.background=colors[segments[owner.get(c.id)]?.color]+'88';
-  if(selection===c.id)b.classList.add('current');
+  if(occupied.has(c.id))b.style.background=colors[routes[occupied.get(c.id)]?.color]+'88';
+  if(active===c.id)b.classList.add('current');
   if(c.x<dimension-1&&walls.has(edge(c.id,c.id+1)))b.classList.add('wallE');
   if(c.y<dimension-1&&walls.has(edge(c.id,c.id+dimension)))b.classList.add('wallS');
   const barriers=(c.z<dimension-1&&walls.has(edge(c.id,c.id+area))?'↑':'')+(c.z>0&&walls.has(edge(c.id,c.id-area))?'↓':'');
@@ -355,11 +419,13 @@ for(const axis of ['x','y','z']){
   }
  }
 }
-if(!reference)segments.forEach(({path,color})=>path.slice(1).forEach((id,j)=>addLine(points.get(path[j]),points.get(id),colors[color],4)));
+ const routes=demo?.segments??segments,occupied=demo?.owner??owner;
+ const active=demo?(demo.owner.size<volume?demo.selection:null):selection;
+ if(!reference)routes.forEach(({path,color})=>path.slice(1).forEach((id,j)=>addLine(points.get(path[j]),points.get(id),colors[color],4)));
  for(const p of positions)scene.push({depth:p.depth,paint:()=>{
 const n=reference?numbers.get(p.id):undefined;
-const color=reference?undefined:colors[segments[owner.get(p.id)]?.color];
-const selected=!reference&&selection===p.id;
+const color=reference?undefined:colors[routes[occupied.get(p.id)]?.color];
+const selected=!reference&&active===p.id;
 const r=p.radius;
 kit.beginPath();kit.arc(p.x,p.y,r,0,Math.PI*2);
 if(n!==undefined){kit.fillStyle=color??'#d9f3ff';kit.fill();}
@@ -508,7 +574,10 @@ observer.observe(canvas);observer.observe(referenceCanvas);
 setInterval(()=>{
  if(runningSince!==null){updateClock();saveProgress();}
 },1000);
-document.addEventListener('visibilitychange',()=>{syncClock();saveProgress();});
+document.addEventListener('visibilitychange',()=>{
+ if(demo)demo.previousTime=null;
+ syncClock();saveProgress();
+});
 window.addEventListener('pagehide',saveProgress);
 
 </script>
