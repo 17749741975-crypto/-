@@ -1,0 +1,731 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>飞天悬梦｜2V2 分工竞速</title>
+<style>
+:root{color-scheme:dark;--bg:#090f1d;--panel:#101c30;--edge:#2c3e5a;--text:#eef4ff;--muted:#b6c5dc;--color-role:#e0b1fb;--height-role:#86e1ec}
+*{box-sizing:border-box}
+body{margin:0;font:16px/1.5 system-ui,-apple-system,"PingFang SC","Microsoft YaHei",sans-serif;background:radial-gradient(ellipse at 50% 0,#182b48,var(--bg) 62%);color:var(--text);min-height:100vh}
+main{max-width:1440px;margin:auto;padding:24px clamp(12px,3vw,40px) 36px}
+h1,h2,h3,p{margin:0}
+header{display:flex;align-items:end;justify-content:space-between;gap:16px;flex-wrap:wrap}
+h1{font-size:clamp(30px,5vw,48px);letter-spacing:.08em;line-height:1.16}
+.subtitle{margin-top:10px;color:var(--muted)}
+.toolbar{display:flex;align-items:center;flex-wrap:wrap;gap:8px}
+button,select{font:inherit;color:var(--text);background:#172841;border:1px solid #425775;border-radius:8px;min-height:42px}
+button{cursor:pointer;padding:6px 12px}
+button:hover:not(:disabled){background:#254264}
+button:disabled{cursor:default;opacity:.47}
+button:focus-visible,select:focus-visible,summary:focus-visible{outline:2px solid white;outline-offset:2px}
+.primary{background:#216179;border-color:#74c9df;font-weight:700}
+.race-status{display:flex;align-items:center;gap:14px;min-height:52px;margin:16px 0;color:#dfedff;background:#0d1a2d;border:1px solid var(--edge);padding:7px 14px;border-radius:10px}
+#clock{font-weight:750;min-width:77px;font-size:1.2rem;font-variant-numeric:tabular-nums}
+.demo-panel{margin:0 0 16px;padding:12px 14px;border:1px solid #54688a;border-radius:10px;background:#132238}
+.demo-head{display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap}
+.demo-panel h2{font-size:1.1rem}
+.demo-progress{display:flex;align-items:center;gap:9px;flex-wrap:wrap;color:var(--muted);font-variant-numeric:tabular-nums}
+.demo-progress progress{width:clamp(80px,22vw,180px);accent-color:#86e1ec}
+.demo-action{margin-top:8px;font-weight:700}
+.demo-effect,.demo-legend{margin-top:3px;color:var(--muted)}
+.demo-legend{font-size:.86rem}
+.demo-legend span{display:inline-block;width:13px;height:13px;vertical-align:-1px;border:2px dashed #ffd58b;border-radius:100%;margin-right:5px}
+.demo-controls{display:flex;gap:8px;flex-wrap:wrap;margin-top:10px}
+#arena{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:16px}
+.team{border:1px solid var(--edge);border-radius:14px;padding:13px;background:var(--panel);min-width:0}
+.team[data-result="winner"]{border-color:#f4cf7d}
+.team-head{display:flex;justify-content:space-between;align-items:baseline;gap:8px;margin-bottom:7px}
+.team-head h2{font-size:1.23rem}
+.team-status{display:flex;gap:9px;align-items:center}
+.turn-label{color:var(--muted);font-size:.9rem;font-weight:700}
+.turn-label[data-role="color"]{color:var(--color-role)}
+.turn-label[data-role="height"]{color:var(--height-role)}
+canvas.pickable{cursor:pointer}
+.step-count,.last-action{color:var(--muted)}
+.board{height:clamp(285px,41vh,440px);background:radial-gradient(ellipse at 50% 74%,#2b466d,#101b30 72%);border:1px solid #374a67;border-radius:9px;overflow:hidden}
+canvas{display:block;width:100%;height:100%;touch-action:none;cursor:grab}
+canvas:active{cursor:grabbing}
+.last-action{min-height:42px;display:flex;align-items:center;padding:5px 0}
+.consoles{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}
+.console{min-width:0;border:1px solid var(--edge);border-top:2px solid var(--role);border-radius:9px;padding:9px;background:#0c182a}
+.console[data-role="color"]{--role:var(--color-role)}
+.console[data-role="height"]{--role:var(--height-role)}
+.console[data-active="true"]{border-color:var(--role);background:#122139}
+h3{font-size:1rem;color:var(--role)}
+.selection{display:grid;grid-template-columns:auto minmax(0,1fr);align-items:center;gap:7px;margin:7px 0 4px}
+select{width:100%;padding:2px 5px}
+.ball-info{min-height:24px;color:var(--muted);font-size:.87rem}
+.actions{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:6px;margin-top:6px}
+.actions button{padding:4px 2px;font-size:.88rem;line-height:1.25;border-color:#465679}
+kbd{display:inline-block;padding:0 3px;color:#bfd2ec;font:600 .69rem/1.35 monospace;border:1px solid #526683;border-radius:3px;vertical-align:1px}
+details{margin-top:17px;color:var(--muted)}
+summary{color:var(--text);cursor:pointer}
+details p{margin-top:8px}
+@media(max-width:900px){#arena{grid-template-columns:1fr}.board{height:clamp(265px,41vh,380px)}}
+@media(max-width:430px){.team{padding:8px}main{padding:13px 9px 25px}.console{padding:6px}.toolbar button{font-size:.88rem}.actions kbd{display:none}}
+</style>
+</head>
+<body>
+<main>
+  <header>
+    <div><h1>飞天悬梦</h1><p class="subtitle">2V2 轮流竞速。每队共用一座 6×6 灯阵，每人轮流走一步，先让 36 朵花同高且全红的一队获胜。</p></div>
+    <div class="toolbar">
+      <button class="primary" id="start">开始比赛</button>
+      <button id="reset">同题重开</button>
+      <button id="shuffle">换题</button>
+      <button id="demo">一键答题演示</button>
+    </div>
+  </header>
+  <div class="race-status"><span id="clock" aria-label="比赛用时">00:00.0</span><span id="race-message" role="status"></span></div>
+  <section id="demo-panel" class="demo-panel" aria-labelledby="demo-title" hidden>
+    <div class="demo-head">
+      <h2 id="demo-title">甲队答题演示</h2>
+      <div class="demo-progress"><span id="demo-count"></span><progress id="demo-progress" aria-label="答题演示进度"></progress></div>
+    </div>
+    <p id="demo-action" class="demo-action" aria-live="polite"></p>
+    <p id="demo-effect" class="demo-effect"></p>
+    <p id="demo-legend" class="demo-legend"><span aria-hidden="true"></span>金色虚线圈标记会变化的相邻花朵，实线圈标记选中的花。</p>
+    <div class="demo-controls">
+      <button id="demo-pause">暂停</button>
+      <button id="demo-next" disabled>单步执行</button>
+      <button id="demo-replay" hidden>重播</button>
+      <button id="demo-exit">返回同题</button>
+    </div>
+  </section>
+  <div id="arena"></div>
+  <details>
+    <summary>操作与联动规则</summary>
+    <p>换色位只能顺序或逆序换色，顺序为红、黄、蓝、绿、红。符合条件的相邻花朵随之升高或降低一层。升降位只能升高或降低，符合条件的相邻花朵随之顺序或逆序换色。</p>
+    <p>联动只影响操作前高度差不超过 3 层的前后左右紧邻灯花。选中第 8 层的花时，不能升高或顺序换色。选中第 0 层的花时，不能降低或逆序换色。联动若会使相邻花朵越过顶层或底层，该花停在原层。</p>
+    <p>两队同题同时开赛。各队由换色位先走，随后两席轮流各走一步。有效操作后才交棒。点击灯花为当前席位选花，向哪边拖，模型就向哪边转。</p>
+  </details>
+</main>
+<script>
+(() => {
+  'use strict';
+  const size = 6;
+  const topLevel = 8;
+  const palette = ['#ff657c','#ffd35f','#64b0ff','#56dfaa'];
+  const colorNames = ['红','黄','蓝','绿'];
+  const operations = {
+    next: {role:'color', step:1, name:'顺序换色', inverse:'prev'},
+    prev: {role:'color', step:-1, name:'逆序换色', inverse:'next'},
+    up: {role:'height', step:1, name:'升高', inverse:'down'},
+    down: {role:'height', step:-1, name:'降低', inverse:'up'}
+  };
+  const roles = {
+    color: {name:'换色位', color:'#e0b1fb', actions:['next','prev'], initial:14},
+    height: {name:'升降位', color:'#86e1ec', actions:['up','down'], initial:21}
+  };
+  const openingRole = 'color';
+  const alternateRole = {color:'height',height:'color'};
+  const row = index => Math.floor(index / size);
+  const col = index => index % size;
+  const ballName = index => (row(index)+1)+' 行 '+(col(index)+1)+' 列';
+  const stateKey = state => JSON.stringify(state);
+  const clampLevel = height => Math.max(0,Math.min(topLevel,height));
+  const won = state => state.every(([height,color]) => height === state[0][0] && color === 0);
+  const target = Array.from({length:size*size}, () => [4,0]);
+
+  function linked(state, index, neighbor) {
+    return Math.abs(row(index)-row(neighbor)) + Math.abs(col(index)-col(neighbor)) === 1
+      && Math.abs(state[index][0]-state[neighbor][0]) <= 3;
+  }
+
+  function blockedReason(state, index, operation) {
+    const {step,name} = operations[operation];
+    if (state[index][0] !== (step === 1 ? topLevel : 0)) return '';
+    return '选中的花在'+(step === 1 ? '顶层' : '底层')+'，不能'+name;
+  }
+
+  function move(state, index, operation) {
+    if (blockedReason(state,index,operation)) return state;
+    const {role,step} = operations[operation];
+    const changeHeight = role === 'height';
+    return state.map(([height,color], neighbor) => {
+      if (neighbor === index) return changeHeight ? [height+step,color] : [height,(color+step+4)%4];
+      if (!linked(state,index,neighbor)) return [height,color];
+      return changeHeight ? [height,(color+step+4)%4] : [clampLevel(height+step),color];
+    });
+  }
+
+  function randomPuzzle() {
+    const scrambleLength = 24;
+    const choices = Object.fromEntries(Object.entries(roles).map(([role,{actions}]) =>
+      [role,target.flatMap((_,index) => actions.map(operation => ({index,operation})))]));
+    for (;;) {
+      let state = target;
+      const solution = [];
+      const visited = new Set([stateKey(target)]);
+      for (let depth=0; depth<scrambleLength; depth++) {
+        // Build backward so the forward solution starts with the opening role.
+        const role = (scrambleLength-depth)%2 === 1 ? openingRole : alternateRole[openingRole];
+        const order = choices[role].slice();
+        let advanced = false;
+        for (let i=0; i<order.length; i++) {
+          const j = i+Math.floor(Math.random()*(order.length-i));
+          [order[i],order[j]] = [order[j],order[i]];
+          const {index,operation} = order[i];
+          const inverse = operations[operation].inverse;
+          const candidate = move(state,index,operation);
+          const key = stateKey(candidate);
+          if (visited.has(key) || won(candidate) || stateKey(move(candidate,index,inverse)) !== stateKey(state)) continue;
+          state = candidate;
+          visited.add(key);
+          solution.push({index,operation:inverse});
+          advanced = true;
+          break;
+        }
+        if (!advanced) break;
+      }
+      if (solution.length === scrambleLength &&
+          state.some(([height]) => height !== state[0][0]) &&
+          state.some(([,color]) => color !== state[0][1])) {
+        return {state,solution:solution.reverse()};
+      }
+    }
+  }
+
+  let level = randomPuzzle();
+  let phase = 'ready';
+  let startedAt = 0;
+  let duration = 0;
+  let winner = null;
+  let demoAction = null;
+  let demoPaused = false;
+  let demoTimer;
+  const previewDelay = 650;
+  const resultDelay = 780;
+  const clock = document.querySelector('#clock');
+  const raceMessage = document.querySelector('#race-message');
+  const start = document.querySelector('#start');
+  const demo = document.querySelector('#demo');
+  const demoPanel = document.querySelector('#demo-panel');
+  const demoCount = document.querySelector('#demo-count');
+  const demoProgress = document.querySelector('#demo-progress');
+  const demoActionText = document.querySelector('#demo-action');
+  const demoEffect = document.querySelector('#demo-effect');
+  const demoLegend = document.querySelector('#demo-legend');
+  const demoPause = document.querySelector('#demo-pause');
+  const demoNext = document.querySelector('#demo-next');
+  const demoReplay = document.querySelector('#demo-replay');
+  const arena = document.querySelector('#arena');
+  const shortcuts = {};
+
+  function makeFlower(color) {
+    const sprite = document.createElement('canvas');
+    sprite.width = sprite.height = 96;
+    const ctx = sprite.getContext('2d');
+    ctx.translate(48,48);
+
+    // A narrow hanging point above a broad, downward-facing blossom.
+    ctx.strokeStyle='#ffedc1';
+    ctx.lineWidth=2;
+    ctx.beginPath();
+    ctx.moveTo(0,-44);
+    ctx.lineTo(0,-31);
+    ctx.stroke();
+    const crown=ctx.createLinearGradient(0,-31,0,13);
+    crown.addColorStop(0,'#fff4d9');
+    crown.addColorStop(.52,palette[color]);
+    crown.addColorStop(1,'#15243d');
+    ctx.fillStyle=crown;
+    ctx.beginPath();
+    ctx.moveTo(0,-31);
+    ctx.bezierCurveTo(-4,-27,-20,-14,-23,7);
+    ctx.quadraticCurveTo(0,22,23,7);
+    ctx.bezierCurveTo(19,-15,5,-27,0,-31);
+    ctx.fill();
+
+    const rings = [
+      {count:8,reach:40,spread:14,offset:.17,y:7,tilt:.71},
+      {count:6,reach:30,spread:11,offset:.48,y:10,tilt:.66},
+      {count:5,reach:18,spread:8,offset:.12,y:12,tilt:.62}
+    ];
+    for (const {count,reach,spread,offset,y,tilt} of rings) {
+      ctx.save();
+      ctx.translate(0,y);
+      ctx.scale(1,tilt);
+      for (let i=0;i<count;i++) {
+        const length=reach*(.94+.10*Math.sin(i*2.37+offset));
+        const width=spread*(.92+.09*Math.cos(i*1.9));
+        ctx.save();
+        ctx.rotate(i*2*Math.PI/count+offset);
+        const silk=ctx.createLinearGradient(0,0,0,length);
+        silk.addColorStop(0,'#fff2bb');
+        silk.addColorStop(.41,palette[color]);
+        silk.addColorStop(.83,palette[color]);
+        silk.addColorStop(1,'#fff1df');
+        ctx.fillStyle=silk;
+        ctx.beginPath();
+        ctx.moveTo(0,1);
+        ctx.bezierCurveTo(-width*.52,length*.20,-width*1.16,length*.53,-width*.76,length*.78);
+        ctx.bezierCurveTo(-width*.60,length*.99,-width*.26,length*1.03,-width*.04,length*.96);
+        ctx.quadraticCurveTo(width*.23,length*1.06,width*.50,length*.91);
+        ctx.bezierCurveTo(width*1.18,length*.75,width*.68,length*.37,0,1);
+        ctx.closePath();
+        ctx.fill();
+        ctx.strokeStyle='#15243dbb';
+        ctx.lineWidth=1.15;
+        ctx.stroke();
+        ctx.strokeStyle='#fff4db78';
+        ctx.lineWidth=.85;
+        ctx.beginPath();
+        ctx.moveTo(0,length*.22);
+        ctx.quadraticCurveTo(-width*.21,length*.58,-width*.06,length*.84);
+        ctx.stroke();
+        ctx.restore();
+      }
+      ctx.restore();
+    }
+    const core=ctx.createRadialGradient(0,12,0,0,12,9);
+    core.addColorStop(0,'#fff9d8');
+    core.addColorStop(.47,'#fff1b0');
+    core.addColorStop(1,'#fff1b000');
+    ctx.fillStyle=core;
+    ctx.beginPath();
+    ctx.ellipse(0,12,9,7,0,0,2*Math.PI);
+    ctx.fill();
+    return sprite;
+  }
+  const blossoms = palette.map((_,color) => makeFlower(color));
+
+  function draw(team) {
+    const canvas = team.canvas;
+    const {width,height} = canvas.getBoundingClientRect();
+    if (!width || !height) return;
+    const ratio = window.devicePixelRatio || 1;
+    canvas.width = Math.round(width*ratio);
+    canvas.height = Math.round(height*ratio);
+    const ctx = canvas.getContext('2d');
+    ctx.setTransform(ratio,0,0,ratio,0,0);
+    const half = (size-1)/2;
+    const cy = Math.cos(team.yaw);
+    const sy = Math.sin(team.yaw);
+    const cp = Math.cos(team.pitch);
+    const sp = Math.sin(team.pitch);
+    const elevation = level => level*.5;
+    const roof = elevation(topLevel);
+    const projectedHeight = 2*half*(Math.abs(cy)+Math.abs(sy))*sp+roof*cp;
+    const scale = Math.min(width/9.3,height/Math.max(7.45,projectedHeight+1));
+    function project(x,y,z) {
+      const depth = x*sy+z*cy;
+      return {x:width/2+(x*cy-z*sy)*scale,
+        y:height/2+scale*(depth*sp+(roof/2-y)*cp), depth:depth*cp+y*sp};
+    }
+    const corners = [[-half,-half],[half,-half],[half,half],[-half,half]];
+    function line(from,to,stroke) {
+      ctx.beginPath();
+      ctx.moveTo(from.x,from.y);
+      ctx.lineTo(to.x,to.y);
+      ctx.strokeStyle = stroke;
+      ctx.stroke();
+    }
+    function plane(height,fill,edge,grid='#9cb5db80',weight=1) {
+      ctx.beginPath();
+      corners.forEach(([x,z],i) => {
+        const point = project(x,height,z);
+        if (i===0) ctx.moveTo(point.x,point.y);
+        else ctx.lineTo(point.x,point.y);
+      });
+      ctx.closePath();
+      ctx.fillStyle = fill;
+      ctx.fill();
+      ctx.strokeStyle = edge;
+      ctx.lineWidth = weight;
+      ctx.stroke();
+      ctx.lineWidth = 1;
+      for (let i=1-half;i<half;i++) {
+        line(project(i,height,-half),project(i,height,half),grid);
+        line(project(-half,height,i),project(half,height,i),grid);
+      }
+    }
+
+    plane(0,'#263d6260','#859cbc');
+    ctx.setLineDash([3,5]);
+    for (let index=0;index<team.state.length;index++) {
+      const x = col(index)-half, z = row(index)-half;
+      line(project(x,0,z),project(x,roof,z),'#9bb8e680');
+    }
+    ctx.setLineDash([]);
+    plane(roof,'#ffd58b24','#ffd58b','#ffd58b85',2.25);
+    const edge = corners.reduce((left,corner) =>
+      project(corner[0],0,corner[1]).x < project(left[0],0,left[1]).x ? corner : left);
+    const top = project(edge[0],roof,edge[1]);
+    const foot = project(edge[0],0,edge[1]);
+    const axis = top.x-12;
+    const labelStride = Math.ceil(13/(elevation(1)*cp*scale));
+    line({x:axis,y:top.y},{x:axis,y:foot.y},'#b2c8e5');
+    ctx.textBaseline = 'middle';
+    ctx.textAlign = 'right';
+    ctx.font = '600 11px system-ui,sans-serif';
+    for (let level=0;level<=topLevel;level++) {
+      const point=project(edge[0],elevation(level),edge[1]);
+      const boundary=level===0 || level===topLevel;
+      const ink=level===topLevel ? '#ffd58b' : '#e9f3ff';
+      line({x:axis-(boundary ? 6 : 3),y:point.y},{x:boundary ? point.x : axis+4,y:point.y},ink);
+      if (level===topLevel) continue;
+      if (boundary || (level%labelStride===0 && topLevel-level>=labelStride)) {
+        ctx.fillStyle = ink;
+        ctx.fillText(String(level),axis-8,point.y);
+      }
+    }
+    ctx.font = '750 13px system-ui,sans-serif';
+    const badge = topLevel+' 层 顶层';
+    const badgeWidth = ctx.measureText(badge).width+14;
+    const badgeLeft = Math.max(5,axis-badgeWidth-5);
+    ctx.fillStyle = '#ffd58b';
+    ctx.fillRect(badgeLeft,top.y-10,badgeWidth,20);
+    ctx.fillStyle = '#1d2633';
+    ctx.textAlign = 'center';
+    ctx.fillText(badge,badgeLeft+badgeWidth/2,top.y);
+
+    const balls = team.state.map(([height,color],index) => ({
+      ...project(col(index)-half,elevation(height),row(index)-half),color,index
+    })).sort((a,b) => a.depth-b.depth);
+    const radius = Math.min(15,scale*.235)*.82;
+    team.hits = balls;
+    team.hitRadius = radius;
+    const lesson = phase === 'demo' && team === teams[0] ? demoAction : null;
+    const pickingRole = lesson?.role ?? team.turn;
+    const selected = lesson?.index ?? team.seats[pickingRole].selected;
+    for (const {x,y,color,index} of balls) {
+      const extent = radius*96/47;
+      ctx.save();
+      ctx.translate(x,y);
+      ctx.drawImage(blossoms[color],-extent/2,-extent/2,extent,extent);
+      ctx.restore();
+      if (index === selected || lesson?.affected.includes(index)) {
+        const neighbor = index !== selected;
+        ctx.setLineDash(neighbor ? [3,3] : []);
+        ctx.beginPath();
+        ctx.arc(x,y,radius+3,0,Math.PI*2);
+        ctx.strokeStyle = neighbor ? '#ffd58b' : roles[pickingRole].color;
+        ctx.lineWidth = 2;
+        ctx.stroke();
+        ctx.setLineDash([]);
+      }
+    }
+  }
+
+  function canPick(team,role) {
+    return (phase === 'ready' || phase === 'racing') && team.turn === role;
+  }
+
+  function ballAt(team,event) {
+    const bounds = team.canvas.getBoundingClientRect();
+    const x = event.clientX-bounds.left;
+    const y = event.clientY-bounds.top;
+    for (let i=team.hits.length-1;i>=0;i--) {
+      const ball = team.hits[i];
+      if (Math.hypot(x-ball.x,y-ball.y) <= team.hitRadius+3) return ball;
+    }
+    return null;
+  }
+
+  function createTeam(name,keys) {
+    const section = document.createElement('section');
+    section.className = 'team';
+    section.setAttribute('aria-label',name);
+    section.innerHTML =
+      '<div class="team-head"><h2>'+name+'</h2><div class="team-status"><span class="turn-label"></span><span class="step-count"></span></div></div>'+
+      '<div class="board"><canvas tabindex="0" aria-label="'+name+'立体灯阵，点击灯花为当前席位选花，拖动旋转"></canvas></div>'+
+      '<div class="last-action" aria-live="polite"></div><div class="consoles"></div>';
+    arena.append(section);
+    const canvas = section.querySelector('canvas');
+    const team = {name,section,canvas,steps:0,state:level.state,seats:{},turn:openingRole,hits:[],hitRadius:0,yaw:.55,pitch:.47,last:''};
+    for (const [role,definition] of Object.entries(roles)) {
+      const panel = document.createElement('div');
+      panel.className = 'console';
+      panel.dataset.role = role;
+      panel.innerHTML = '<h3>'+definition.name+'</h3><label class="selection">选花<select aria-label="'+
+        name+definition.name+'选花"></select></label><p class="ball-info"></p><div class="actions"></div>';
+      section.querySelector('.consoles').append(panel);
+      const select = panel.querySelector('select');
+      select.replaceChildren(...target.map((_,index) => new Option(ballName(index),index)));
+      const seat = {panel,select,info:panel.querySelector('.ball-info'),selected:definition.initial,buttons:{}};
+      team.seats[role] = seat;
+      select.onchange = () => {
+        if (!canPick(team,role)) return;
+        seat.selected = Number(select.value);
+        renderTeam(team);
+      };
+      definition.actions.forEach((operation,index) => {
+        const key = keys[role][index], button = document.createElement('button');
+        button.type = 'button';
+        button.dataset.operation = operation;
+        button.append(operations[operation].name+' ');
+        const hint = document.createElement('kbd');
+        hint.textContent = key.toUpperCase();
+        hint.setAttribute('aria-hidden','true');
+        button.append(hint);
+        button.setAttribute('aria-keyshortcuts',key.toUpperCase());
+        panel.querySelector('.actions').append(button);
+        seat.buttons[operation] = button;
+        button.onclick = () => { if (phase === 'racing') applyMove(team,role,operation); };
+        shortcuts[key] = {team,role,operation};
+      });
+    }
+    let drag = null;
+    canvas.onpointerdown = event => {
+      if (!event.isPrimary || event.button !== 0) return;
+      drag = {id:event.pointerId,x:event.clientX,y:event.clientY,yaw:team.yaw,pitch:team.pitch,moved:false};
+      canvas.setPointerCapture(event.pointerId);
+    };
+    canvas.onpointermove = event => {
+      if (!drag) {
+        canvas.classList.toggle('pickable',canPick(team,team.turn) && Boolean(ballAt(team,event)));
+        return;
+      }
+      if (drag.id !== event.pointerId) return;
+      const dx=event.clientX-drag.x, dy=event.clientY-drag.y;
+      if (!drag.moved && Math.hypot(dx,dy)<5) return;
+      drag.moved = true;
+      team.yaw = drag.yaw-dx*.012;
+      team.pitch = Math.max(.16,Math.min(1.1,drag.pitch+dy*.009));
+      draw(team);
+    };
+    canvas.onpointerup = event => {
+      if (!drag || drag.id !== event.pointerId) return;
+      const clicked = !drag.moved && Math.hypot(event.clientX-drag.x,event.clientY-drag.y)<5;
+      drag = null;
+      if (!clicked || !canPick(team,team.turn)) return;
+      const ball = ballAt(team,event);
+      if (!ball) return;
+      team.seats[team.turn].selected = ball.index;
+      renderTeam(team);
+      canvas.focus({preventScroll:true});
+    };
+    canvas.onlostpointercapture = () => { drag = null; };
+    canvas.onpointerleave = () => canvas.classList.remove('pickable');
+    canvas.ondblclick = () => { team.yaw = .55; team.pitch = .47; draw(team); };
+    new ResizeObserver(() => draw(team)).observe(canvas);
+    return team;
+  }
+
+  const teams = [
+    createTeam('甲队',{color:['q','w'],height:['e','r']}),
+    createTeam('乙队',{color:['u','i'],height:['o','p']})
+  ];
+
+  function renderTeam(team) {
+    team.section.dataset.result = winner === team ? 'winner' : '';
+    team.section.querySelector('.step-count').textContent = team.steps+' 步';
+    const turnLabel=team.section.querySelector('.turn-label');
+    const turnVisible = phase === 'ready' || phase === 'racing' || (phase === 'demo' && team === teams[0]);
+    const lesson = phase === 'demo' && team === teams[0] ? demoAction : null;
+    const shownRole = lesson?.role ?? team.turn;
+    turnLabel.dataset.role = turnVisible ? shownRole : '';
+    if (turnVisible) {
+      const label = phase === 'ready' ? '先手' : lesson?.applied ? '已执行' : '操作中';
+      turnLabel.textContent = roles[shownRole].name+label;
+    } else {
+      turnLabel.textContent = winner === team ? '获胜' : phase === 'finished' ? '比赛结束' : '等待比赛';
+    }
+    const notice = phase === 'demo' || phase === 'demo-finished'
+      ? (team === teams[0] ? '演示自动选花并操作' : '同题初始盘面')
+      : '点花朵选花，拖动旋转';
+    team.section.querySelector('.last-action').textContent = team.last || notice;
+    for (const [role,seat] of Object.entries(team.seats)) {
+      seat.panel.dataset.active = String(turnVisible && shownRole === role);
+      const [height,color] = team.state[seat.selected];
+      seat.select.value = String(seat.selected);
+      seat.select.disabled = !canPick(team,role);
+      seat.info.textContent = height+' 层 · '+colorNames[color]+'色';
+      for (const [operation,button] of Object.entries(seat.buttons)) {
+        const reason = blockedReason(team.state,seat.selected,operation);
+        button.disabled = phase !== 'racing' || role !== team.turn || Boolean(reason);
+        button.title = reason;
+      }
+    }
+    draw(team);
+  }
+
+  function updateClock() {
+    const elapsed = phase === 'racing' ? performance.now()-startedAt : duration;
+    const tenths = Math.floor(elapsed/100);
+    const minutes = String(Math.floor(tenths/600)).padStart(2,'0');
+    const seconds = String(Math.floor(tenths/10)%60).padStart(2,'0');
+    clock.textContent = minutes+':'+seconds+'.'+tenths%10;
+  }
+
+  function render(message) {
+    raceMessage.textContent = message;
+    clock.hidden = phase === 'demo' || phase === 'demo-finished';
+    start.disabled = phase !== 'ready';
+    demo.disabled = phase === 'racing' || phase === 'demo';
+    teams.forEach(renderTeam);
+    updateClock();
+    renderDemo();
+  }
+
+  function resetRound() {
+    clearTimeout(demoTimer);
+    demoAction = null;
+    demoPaused = false;
+    phase = 'ready';
+    winner = null;
+    duration = 0;
+    for (const team of teams) {
+      team.state = level.state;
+      team.steps = 0;
+      team.turn = openingRole;
+      team.last = '';
+      for (const [role,seat] of Object.entries(team.seats)) seat.selected = roles[role].initial;
+    }
+    render('两队题面相同，请点击「开始比赛」');
+  }
+
+  function affectedNeighbors(before,after,index) {
+    return after.flatMap(([h,c],i) => i !== index && (h !== before[i][0] || c !== before[i][1]) ? [i] : []);
+  }
+
+  function applyMove(team, role, operation) {
+    if ((phase !== 'racing' && phase !== 'demo') || role !== team.turn || operations[operation]?.role !== role) return false;
+    const index = team.seats[role].selected;
+    const previous = team.state;
+    const next = move(previous,index,operation);
+    if (next === previous) return false;
+    team.state = next;
+    team.steps++;
+    team.turn = alternateRole[role];
+    const affected = affectedNeighbors(previous,next,index).length;
+    const effect = role === 'color' ? '相邻花朵升降' : '相邻花朵换色';
+    team.last = roles[role].name+' · '+ballName(index)+' '+operations[operation].name+' · '+affected+' 朵'+effect;
+    if (phase === 'racing' && won(team.state)) {
+      duration = performance.now()-startedAt;
+      phase = 'finished';
+      winner = team;
+      render(team.name+'获胜！36 朵花同高且全部变红');
+    } else {
+      renderTeam(team);
+    }
+    return true;
+  }
+
+  function renderDemo() {
+    const playing = phase === 'demo';
+    demoPanel.hidden = !playing && phase !== 'demo-finished';
+    if (demoPanel.hidden) return;
+    const team = teams[0];
+    demoProgress.max = level.solution.length;
+    demoProgress.value = team.steps;
+    demoCount.textContent = '已完成 '+team.steps+' / '+level.solution.length+' 步';
+    demoPause.hidden = !playing;
+    demoPause.textContent = demoPaused ? '继续播放' : '暂停';
+    demoNext.hidden = !playing;
+    demoNext.disabled = !demoPaused;
+    demoReplay.hidden = playing;
+    demoLegend.hidden = !playing;
+    if (!playing) {
+      const complete = won(team.state);
+      demoActionText.textContent = complete ? '答题完成。36 朵花同在第 '+team.state[0][0]+' 层，全部变红。' : '演示已中止。';
+      demoEffect.textContent = '返回同题可重新开赛。';
+      return;
+    }
+    if (!demoAction) return;
+    const {number,role,index,operation,before,after,affected,applied} = demoAction;
+    const {name,step} = operations[operation];
+    const state = applied ? '已执行' : '即将执行';
+    demoActionText.textContent = '第 '+number+' 步 · '+roles[role].name+' · '+ballName(index)+' · '+name+'（'+state+'）';
+    const selectedChange = role === 'color'
+      ? '选中的花从'+colorNames[before[1]]+'色变为'+colorNames[after[1]]+'色。'
+      : '选中的花从第 '+before[0]+' 层移至第 '+after[0]+' 层。';
+    const neighborChange = role === 'color' ? (step === 1 ? '升高一层' : '降低一层')
+      : (step === 1 ? '顺序换色一次' : '逆序换色一次');
+    demoEffect.textContent = selectedChange+(affected.length
+      ? affected.length+' 朵相邻花朵随之'+neighborChange+'。' : '本步没有相邻花朵发生变化。');
+  }
+
+  function finishDemo() {
+    clearTimeout(demoTimer);
+    phase = 'demo-finished';
+    demoAction = null;
+    render(won(teams[0].state) ? '一键答题演示完成' : '演示已中止');
+  }
+
+  function prepareDemoAction() {
+    const team = teams[0];
+    const action = level.solution[team.steps];
+    if (!action) { finishDemo(); return false; }
+    const {index,operation} = action;
+    const {role} = operations[operation];
+    const projected = move(team.state,index,operation);
+    if (role !== team.turn || projected === team.state) { finishDemo(); return false; }
+    demoAction = {number:team.steps+1,index,operation,role,applied:false,
+      before:team.state[index],after:projected[index],affected:affectedNeighbors(team.state,projected,index)};
+    team.seats[role].selected = index;
+    renderTeam(team);
+    renderDemo();
+    return true;
+  }
+
+  function executeDemoAction() {
+    demoAction.applied = true;
+    if (!applyMove(teams[0],demoAction.role,demoAction.operation)) { finishDemo(); return false; }
+    renderDemo();
+    return true;
+  }
+
+  function scheduleDemo(delay) {
+    clearTimeout(demoTimer);
+    demoTimer = setTimeout(() => {
+      if (phase !== 'demo' || demoPaused) return;
+      if (demoAction.applied) {
+        if (prepareDemoAction()) scheduleDemo(previewDelay);
+      } else if (executeDemoAction()) {
+        scheduleDemo(resultDelay);
+      }
+    },delay);
+  }
+
+  function startDemo() {
+    if (phase === 'racing' || phase === 'demo') return;
+    resetRound();
+    phase = 'demo';
+    if (prepareDemoAction()) {
+      render('甲队轮流答题，右侧保留同题初始盘面。');
+      scheduleDemo(previewDelay);
+    }
+  }
+
+  start.onclick = () => {
+    if (phase !== 'ready') return;
+    phase = 'racing';
+    startedAt = performance.now();
+    render('两队同时开赛。每队从换色位开始，两席轮流各走一步。');
+  };
+  document.querySelector('#reset').onclick = resetRound;
+  document.querySelector('#shuffle').onclick = () => { level = randomPuzzle(); resetRound(); };
+  demo.onclick = startDemo;
+  demoReplay.onclick = startDemo;
+  document.querySelector('#demo-exit').onclick = () => {
+    resetRound();
+    demo.focus();
+  };
+  demoPause.onclick = () => {
+    if (phase !== 'demo') return;
+    demoPaused = !demoPaused;
+    if (demoPaused) clearTimeout(demoTimer);
+    else scheduleDemo(demoAction.applied ? resultDelay : previewDelay);
+    renderDemo();
+  };
+  demoNext.onclick = () => {
+    if (phase !== 'demo' || !demoPaused) return;
+    if (demoAction.applied && !prepareDemoAction()) return;
+    if (executeDemoAction() && teams[0].steps === level.solution.length) finishDemo();
+  };
+  document.addEventListener('keydown',event => {
+    if (phase !== 'racing' || event.repeat || event.altKey || event.ctrlKey || event.metaKey || event.target.closest?.('select, input, textarea')) return;
+    const command = shortcuts[event.key.toLowerCase()];
+    if (!command) return;
+    event.preventDefault();
+    applyMove(command.team,command.role,command.operation);
+  });
+  setInterval(() => { if (phase === 'racing') updateClock(); },100);
+  resetRound();
+})();
+</script>
+</body>
+</html>
