@@ -1,0 +1,791 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>飞天悬梦｜2V2 分工竞速</title>
+<style>
+:root{color-scheme:dark;--bg:#090f1d;--panel:#101c30;--edge:#2c3e5a;--text:#eef4ff;--muted:#b6c5dc;--color-role:#e0b1fb;--height-role:#86e1ec}
+*{box-sizing:border-box}
+body{margin:0;font:16px/1.5 system-ui,-apple-system,"PingFang SC","Microsoft YaHei",sans-serif;background:radial-gradient(ellipse at 50% 0,#182b48,var(--bg) 62%);color:var(--text);min-height:100vh}
+main{max-width:1440px;margin:auto;padding:24px clamp(12px,3vw,40px) 36px}
+h1,h2,h3,p{margin:0}
+header{display:flex;align-items:end;justify-content:space-between;gap:16px;flex-wrap:wrap}
+h1{font-size:clamp(30px,5vw,48px);letter-spacing:.08em;line-height:1.16}
+.subtitle{margin-top:10px;color:var(--muted)}
+.toolbar{display:flex;align-items:center;flex-wrap:wrap;gap:8px}
+button,select{font:inherit;color:var(--text);background:#172841;border:1px solid #425775;border-radius:8px;min-height:42px}
+button{cursor:pointer;padding:6px 12px}
+button:hover:not(:disabled){background:#254264}
+button:disabled{cursor:default;opacity:.47}
+button:focus-visible,select:focus-visible,summary:focus-visible{outline:2px solid white;outline-offset:2px}
+.primary{background:#216179;border-color:#74c9df;font-weight:700}
+.race-status{display:flex;align-items:center;gap:14px;min-height:52px;margin:16px 0;color:#dfedff;background:#0d1a2d;border:1px solid var(--edge);padding:7px 14px;border-radius:10px}
+#clock{font-weight:750;min-width:77px;font-size:1.2rem;font-variant-numeric:tabular-nums}
+.demo-panel{margin:0 0 16px;padding:12px 14px;border:1px solid #54688a;border-radius:10px;background:#132238}
+.demo-head{display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap}
+.demo-panel h2{font-size:1.1rem}
+.demo-progress{display:flex;align-items:center;gap:9px;flex-wrap:wrap;color:var(--muted);font-variant-numeric:tabular-nums}
+.demo-progress progress{width:clamp(80px,22vw,180px);accent-color:#86e1ec}
+.demo-action{margin-top:8px;font-weight:700}
+.demo-effect,.demo-legend{margin-top:3px;color:var(--muted)}
+.demo-legend{font-size:.86rem}
+.demo-legend span{display:inline-block;width:13px;height:13px;vertical-align:-1px;border:2px dashed #ffd58b;border-radius:100%;margin-right:5px}
+.demo-controls{display:flex;gap:8px;flex-wrap:wrap;margin-top:10px}
+#arena{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:16px}
+.team{border:1px solid var(--edge);border-radius:14px;padding:13px;background:var(--panel);min-width:0}
+.team[data-result="winner"]{border-color:#f4cf7d}
+.team-head{display:flex;justify-content:space-between;align-items:baseline;gap:8px;margin-bottom:7px}
+.team-head h2{font-size:1.23rem}
+.team-status{display:flex;gap:9px;align-items:center}
+.turn-label{color:var(--muted);font-size:.9rem;font-weight:700}
+.turn-label[data-role="color"]{color:var(--color-role)}
+.turn-label[data-role="height"]{color:var(--height-role)}
+canvas.pickable{cursor:pointer}
+.projection{display:grid;grid-template-columns:1fr auto;gap:12px;align-items:center;margin-top:10px;padding:10px;border:1px solid var(--edge);border-radius:9px;background:#0b1729}
+.projection h3{color:#e6f1ff;margin-bottom:5px}.projection p{font-size:.84rem;color:var(--muted)}
+.front-grid{display:grid;grid-template-columns:repeat(6,clamp(18px,3.6vw,30px));gap:3px}
+.front-cell{aspect-ratio:1;display:grid;place-items:center;font-weight:750;font-size:clamp(10px,1.5vw,13px);background:#202e46;color:white;border:1px solid #4c607e;border-radius:3px;line-height:1}
+.front-cell[data-count="1"]{color:#151626;border-color:#ffffff50}.front-cell:not([data-count="0"]):not([data-count="1"]){color:#ffdb87;background:#52313d;border-color:#f0b56c}
+
+.step-count,.last-action{color:var(--muted)}
+.board{height:clamp(285px,41vh,440px);background:radial-gradient(ellipse at 50% 74%,#2b466d,#101b30 72%);border:1px solid #374a67;border-radius:9px;overflow:hidden}
+canvas{display:block;width:100%;height:100%;touch-action:none;cursor:grab}
+canvas:active{cursor:grabbing}
+.last-action{min-height:42px;display:flex;align-items:center;padding:5px 0}
+.consoles{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}
+.console{min-width:0;border:1px solid var(--edge);border-top:2px solid var(--role);border-radius:9px;padding:9px;background:#0c182a}
+.console[data-role="color"]{--role:var(--color-role)}
+.console[data-role="height"]{--role:var(--height-role)}
+.console[data-active="true"]{border-color:var(--role);background:#122139}
+h3{font-size:1rem;color:var(--role)}
+.selection{display:grid;grid-template-columns:auto minmax(0,1fr);align-items:center;gap:7px;margin:7px 0 4px}
+select{width:100%;padding:2px 5px}
+.ball-info{min-height:24px;color:var(--muted);font-size:.87rem}
+.actions{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:6px;margin-top:6px}
+.actions button{padding:4px 2px;font-size:.88rem;line-height:1.25;border-color:#465679}
+kbd{display:inline-block;padding:0 3px;color:#bfd2ec;font:600 .69rem/1.35 monospace;border:1px solid #526683;border-radius:3px;vertical-align:1px}
+details{margin-top:17px;color:var(--muted)}
+summary{color:var(--text);cursor:pointer}
+details p{margin-top:8px}
+@media(max-width:900px){#arena{grid-template-columns:1fr}.board{height:clamp(265px,41vh,380px)}}
+@media(max-width:430px){.team{padding:8px}main{padding:13px 9px 25px}.console{padding:6px}.toolbar button{font-size:.88rem}.actions kbd{display:none}}
+
+[hidden]{display:none!important}
+.view,.controls{display:flex;align-items:center;gap:6px;flex-wrap:wrap}
+.view{margin:7px 0;font-size:.86rem}
+.view button,.controls button{min-height:36px;padding:4px 10px}
+.view output{min-width:46px;text-align:center}
+.view span{color:var(--muted);font-size:.8rem}
+.view [aria-pressed=true],#sim{background:#23596b;border-color:#75d5db}
+#lesson{padding:16px;align-self:start}
+#lesson input{width:100%;accent-color:#86e1ec;margin:14px 0}
+#lesson select{width:auto;min-height:36px}
+#lesson .controls,.solo .consoles{margin-top:12px}
+.solo .board{height:clamp(300px,58vh,660px)}
+.solo .last-action{color:#ffdc98}
+@media(min-width:901px){#arena.solo{grid-template-columns:minmax(0,1fr) minmax(390px,38%)}}
+@media(max-width:900px){.solo .board{height:39vh}.solo{gap:6px!important}#lesson{padding:10px}}
+.studying header .toolbar,.studying .subtitle{display:none}.studying .race-status{margin:8px 0}.studying main{padding-top:12px}
+
+</style>
+</head>
+<body>
+<main>
+  <header>
+    <div><h1>飞天悬梦</h1><p class="subtitle">2V2 轮流竞速。每队共用一座 6×6×6 灯阵，轮流操作花灯。使正视图每行、每列六色各一盏即可获胜，花苞随即绽放。</p></div>
+    <div class="toolbar">
+      <button class="primary" id="start">开始比赛</button>
+      <button id="sim">模拟作答</button> <button id="reset">重新开局</button>
+      <button id="demo">完成效果预览</button>
+    </div>
+  </header>
+  <div class="race-status"><span id="clock" aria-label="比赛用时">00:00.0</span><span id="race-message" role="status"></span></div>
+  <section id="demo-panel" class="demo-panel" aria-labelledby="demo-title" hidden>
+    <h2 id="demo-title">完成效果预览</h2>
+    <p>左侧为符合判胜条件的示例盘面，右侧为初始盘面。点击下方按钮回到比赛开局。</p>
+    <div class="demo-controls"><button id="demo-exit">返回开局</button></div>
+  </section>
+  <div id="arena">
+    <section id="lesson" class="team" hidden>
+      <div id="transport"><strong></strong>
+        <input type="range" min="0" value="0" aria-label="作答进度">
+        <div class="controls"><button id="back">上一步</button><button id="play" class="primary">播放</button><button id="forward">下一步</button>
+        <select aria-label="播放速度"><option value=".5">0.5 倍</option><option value="1" selected>1 倍</option><option value="2">2 倍</option><option value="4">4 倍</option><option value="8">8 倍</option></select></div>
+      </div>
+      <div class="controls"><button id="undo">撤销一步</button><button id="take">接手练习</button><button id="exit">返回开局</button></div>
+    </section>
+  </div>
+  <details>
+    <summary>操作与联动规则</summary>
+    <p>换色位只能顺序或逆序换色，顺序为红、橙、黄、蓝、紫、粉、红。符合条件的相邻花朵随之升高或降低一层。升降位只能升高或降低，符合条件的相邻花朵随之顺序或逆序换色。</p>
+    <p>联动只影响操作前高度差不超过 3 层的前后左右紧邻灯花。选中第 6 层的花时，不能升高或顺序换色。选中第 1 层的花时，不能降低或逆序换色。联动若会使相邻花朵越过顶层或底层，该花停在原层。</p>
+    <p>立体灯阵共 6 层，底层为第 1 层，顶层为第 6 层。开局时 36 盏红色收拢花灯全部位于第 3 层。从正面观察，6×6 投影中每格须恰有一盏花灯，每行每列须包含红、橙、黄、蓝、紫、粉六色且各一次。达成后花灯绽放。</p>
+    <p>两队同题同时开赛。各队由换色位先走，随后两席轮流各走一步。有效操作后才交棒。点击灯花为当前席位选花，拖动旋转，点亮「平移」后拖动移动模型，也可按住 Shift 或鼠标右键拖动。滚轮或双指捏合缩放，双指拖动平移，双击复位。</p>
+  </details>
+</main>
+<script>
+(() => {
+  'use strict';
+  const size = 6;
+  const bottomLevel = 1;
+  const topLevel = size;
+  const palette = ['#f74648','#ff9239','#ffe04a','#4c93ff','#a86bff','#ff92c4'];
+  const colorNames = ['红','橙','黄','蓝','紫','粉'];
+  const operations = {
+    next: {role:'color', step:1, name:'顺序换色', inverse:'prev'},
+    prev: {role:'color', step:-1, name:'逆序换色', inverse:'next'},
+    up: {role:'height', step:1, name:'升高', inverse:'down'},
+    down: {role:'height', step:-1, name:'降低', inverse:'up'}
+  };
+  const roles = {
+    color: {name:'换色位', color:'#e0b1fb', actions:['next','prev'], initial:14},
+    height: {name:'升降位', color:'#86e1ec', actions:['up','down'], initial:21}
+  };
+  const openingRole = 'color';
+  const alternateRole = {color:'height',height:'color'};
+  const row = index => Math.floor(index / size);
+  const col = index => index % size;
+  const ballName = index => (row(index)+1)+' 行 '+(col(index)+1)+' 列';
+  const clampLevel = height => Math.max(bottomLevel,Math.min(topLevel,height));
+  // Front view: horizontal column and height; depth is projected away.
+  function frontProjection(state) {
+    const cells = Array.from({length:size}, () => Array.from({length:size}, () => []));
+    state.forEach(([height,color],index) => cells[topLevel-height][col(index)].push(color));
+    return cells;
+  }
+
+  function won(state) {
+    const cells = frontProjection(state);
+    if (cells.some(line => line.some(cell => cell.length !== 1))) return false;
+    const isSixColors = line => new Set(line.map(cell => cell[0])).size === size;
+    return cells.every(isSixColors) &&
+      Array.from({length:size},(_,column) => cells.map(line => line[column])).every(isSixColors);
+  }
+
+  const opening = Array.from({length:size*size}, () => [3,0]);
+  const target = Array.from({length:size*size}, (_,i) => [row(i)+bottomLevel,(row(i)+col(i))%size]);
+
+  function linked(state, index, neighbor) {
+    return Math.abs(row(index)-row(neighbor)) + Math.abs(col(index)-col(neighbor)) === 1
+      && Math.abs(state[index][0]-state[neighbor][0]) <= 3;
+  }
+
+  function blockedReason(state, index, operation) {
+    const {step,name} = operations[operation];
+    if (state[index][0] !== (step === 1 ? topLevel : bottomLevel)) return '';
+    return '选中的花在'+(step === 1 ? '顶层' : '底层')+'，不能'+name;
+  }
+
+  function move(state, index, operation) {
+    if (blockedReason(state,index,operation)) return state;
+    const {role,step} = operations[operation];
+    const changeHeight = role === 'height';
+    return state.map(([height,color], neighbor) => {
+      if (neighbor === index) return changeHeight ? [height+step,color] : [height,(color+step+palette.length)%palette.length];
+      if (!linked(state,index,neighbor)) return [height,color];
+      return changeHeight ? [height,(color+step+palette.length)%palette.length] : [clampLevel(height+step),color];
+    });
+  }
+
+  let phase = 'ready';
+  let startedAt = 0;
+  let duration = 0;
+  let winner = null;
+  const clock = document.querySelector('#clock');
+  const raceMessage = document.querySelector('#race-message');
+  const start = document.querySelector('#start');
+  const demo = document.querySelector('#demo');
+  const demoPanel = document.querySelector('#demo-panel');
+  const arena = document.querySelector('#arena');
+  const shortcuts = {};
+
+  // The lamps have a narrow hanging crown, downward-facing scalloped petals,
+  // and a warm bulb. The same fabric petals spread into a wider bell on victory.
+  function makeFlower(color, opened) {
+    const sprite = document.createElement('canvas');
+    sprite.width = sprite.height = 96;
+    const ctx = sprite.getContext('2d');
+    ctx.translate(48,48);
+    const rim = opened ? 41 : 29;
+    const lip = opened ? 13 : 20;
+    const crown = opened ? -22 : -28;
+    const lampColor=palette[color];
+    const shade=ctx.createLinearGradient(-rim,crown,rim,lip);
+    shade.addColorStop(0,'#63344d');
+    shade.addColorStop(.23,lampColor);
+    shade.addColorStop(.5,'#fff2d2');
+    shade.addColorStop(.59,lampColor);
+    shade.addColorStop(1,'#493451');
+
+    // Chrome suspension fitting and cable eye.
+    ctx.strokeStyle='#e9eaf0'; ctx.lineWidth=2.5;
+    ctx.beginPath(); ctx.moveTo(0,-45); ctx.lineTo(0,crown); ctx.stroke();
+    ctx.fillStyle='#bfcbd2'; ctx.fillRect(-3,crown-3,6,6);
+
+    // Dark interior, warm central light, and the drooping skirt silhouette.
+    ctx.fillStyle='#2d1b35'; ctx.beginPath();
+    ctx.ellipse(0,lip,rim*.88,opened?8:7,0,0,Math.PI*2); ctx.fill();
+    ctx.shadowColor='#fff0b4'; ctx.shadowBlur=12;
+    ctx.fillStyle='#fff4ce'; ctx.beginPath();
+    ctx.ellipse(0,lip+3,opened?12:10,8,0,0,Math.PI*2); ctx.fill();
+    ctx.shadowBlur=0;
+    ctx.fillStyle=shade;
+    ctx.beginPath(); ctx.moveTo(0,crown);
+    ctx.bezierCurveTo(-rim*.14,crown+7,-rim*.85,lip-18,-rim,lip-5);
+    for(let i=0;i<6;i++) {
+      const left=-rim+i*(rim*2/6), right=left+rim*2/6;
+      const depth=lip+5-Math.abs(i-2.5)*.65;
+      ctx.quadraticCurveTo((left+right)/2,depth,right,lip-5);
+    }
+    ctx.bezierCurveTo(rim*.85,lip-18,rim*.14,crown+7,0,crown);
+    ctx.closePath();ctx.fill();
+    ctx.strokeStyle='#fff0da9e';ctx.lineWidth=1.2;ctx.stroke();
+
+    // Silk ribs follow the fluted umbrella petals from the fitting to the rim.
+    for(let i=1;i<6;i++) {
+      const x=-rim+i*(rim*2/6);
+      ctx.strokeStyle=i%2===0?'#fff6cfb0':'#522f5290';ctx.lineWidth=1.6;
+      ctx.beginPath();ctx.moveTo(0,crown+3);
+      ctx.quadraticCurveTo(x*.38,crown+15,x,lip-4);ctx.stroke();
+    }
+    ctx.fillStyle='#fff6db';ctx.beginPath();ctx.ellipse(0,lip+5,opened?11:8,5,0,0,Math.PI*2);ctx.fill();
+    return sprite;
+  }
+  const blossoms = palette.map((_,color) => makeFlower(color,true));
+  const buds = palette.map((_,color) => makeFlower(color,false));
+
+  function bloom(team) {
+    team.bloomAt = performance.now();
+    function frame(now) {
+      if (!team.bloomAt) return;
+      draw(team);
+      if (now-team.bloomAt < 900) requestAnimationFrame(frame);
+    }
+    requestAnimationFrame(frame);
+  }
+
+  function renderProjection(team) {
+    const cells = frontProjection(team.state);
+    const grid = (team===first?projection:team.section).querySelector('.front-grid');
+    grid.replaceChildren(...cells.flatMap((line,y) => line.map((colors,x) => {
+      const cell = document.createElement('div');
+      cell.className='front-cell';
+      cell.dataset.count=String(colors.length);
+      cell.title=`第 ${y+1} 行 第 ${x+1} 列：${colors.length ? colors.map(c=>colorNames[c]).join('、') : '空'}`;
+      if (colors.length === 1) {
+        cell.style.background=palette[colors[0]];
+        cell.textContent=colorNames[colors[0]];
+      } else if (colors.length > 1) {
+        cell.textContent='×'+colors.length;
+      }
+      return cell;
+    })));
+    const occupied=cells.flat().filter(cell=>cell.length===1).length;
+    (team===first?projection:team.section).querySelector('.front-status').textContent=won(team.state)?'六色判胜 · 已满足':`单灯格 ${occupied}/36`;
+  }
+
+  function draw(team) {
+    const canvas = team.canvas;
+    const {width,height} = canvas.getBoundingClientRect();
+    if (!width || !height) return;
+    const ratio = window.devicePixelRatio || 1;
+    canvas.width = Math.round(width*ratio);
+    canvas.height = Math.round(height*ratio);
+    const ctx = canvas.getContext('2d');
+    ctx.setTransform(ratio,0,0,ratio,0,0);
+    const half = (size-1)/2;
+    const cy = Math.cos(team.yaw);
+    const sy = Math.sin(team.yaw);
+    const cp = Math.cos(team.pitch);
+    const sp = Math.sin(team.pitch);
+    const elevation = level => .46+(level-bottomLevel)*.83;
+    const roof = elevation(topLevel)+.72;
+    const projectedHeight = 2*half*(Math.abs(cy)+Math.abs(sy))*sp+roof*cp;
+    const scale = team.zoom*Math.min(width/9.3,height/Math.max(7.45,projectedHeight+1));
+    function project(x,y,z) {
+      const depth = x*sy+z*cy;
+      return {x:width/2+team.dx+(x*cy-z*sy)*scale,
+        y:height/2+team.dy+scale*(depth*sp+(roof/2-y)*cp), depth:depth*cp+y*sp};
+    }
+    const corners = [[-half,-half],[half,-half],[half,half],[-half,half]];
+    function line(from,to,stroke) {
+      ctx.beginPath();
+      ctx.moveTo(from.x,from.y);
+      ctx.lineTo(to.x,to.y);
+      ctx.strokeStyle = stroke;
+      ctx.stroke();
+    }
+    function plane(height,fill,edge,grid='#9cb5db80',weight=1) {
+      ctx.beginPath();
+      corners.forEach(([x,z],i) => {
+        const point = project(x,height,z);
+        if (i===0) ctx.moveTo(point.x,point.y);
+        else ctx.lineTo(point.x,point.y);
+      });
+      ctx.closePath();
+      ctx.fillStyle = fill;
+      ctx.fill();
+      ctx.strokeStyle = edge;
+      ctx.lineWidth = weight;
+      ctx.stroke();
+      ctx.lineWidth = 1;
+      for (let i=1-half;i<half;i++) {
+        line(project(i,height,-half),project(i,height,half),grid);
+        line(project(-half,height,i),project(half,height,i),grid);
+      }
+    }
+
+    plane(0,'#314259a0','#b9c9d6','#607b92',3);
+    // Chrome rails and corner posts frame the 36 individual metal wires.
+    for (const [x,z] of corners) {
+      ctx.lineWidth=6;line(project(x,0,z),project(x,roof,z),'#566879');
+      ctx.lineWidth=2;line(project(x,0,z),project(x,roof,z),'#dce9ed');
+    }
+    ctx.lineWidth=1;
+    ctx.setLineDash([]);
+    for (let index=0;index<team.state.length;index++) {
+      const x = col(index)-half, z = row(index)-half;
+      line(project(x,0,z),project(x,roof,z),'#b3bed180');
+    }
+    ctx.setLineDash([]);
+    plane(roof,'#97b9ce14','#d1dfeb','#94a9ba',3.5);
+    const edge = corners.reduce((left,corner) =>
+      project(corner[0],0,corner[1]).x < project(left[0],0,left[1]).x ? corner : left);
+    const top = project(edge[0],elevation(topLevel),edge[1]);
+    const foot = project(edge[0],elevation(bottomLevel),edge[1]);
+    const axis = top.x-12;
+    const labelStride = Math.max(1,Math.ceil(13/((elevation(bottomLevel+1)-elevation(bottomLevel))*cp*scale)));
+    line({x:axis,y:top.y},{x:axis,y:foot.y},'#b2c8e5');
+    ctx.textBaseline = 'middle';
+    ctx.textAlign = 'right';
+    ctx.font = 'bold 11px Arial';
+    for (let level=bottomLevel;level<=topLevel;level++) {
+      const point=project(edge[0],elevation(level),edge[1]);
+      const boundary=level===bottomLevel || level===topLevel;
+      const ink=level===topLevel ? '#ffd58b' : '#e9f3ff';
+      line({x:axis-(boundary ? 6 : 3),y:point.y},{x:boundary ? point.x : axis+4,y:point.y},ink);
+      if (level===topLevel) continue;
+      if (boundary || (level%labelStride===0 && topLevel-level>=labelStride)) {
+        ctx.fillStyle = ink;
+        ctx.fillText(String(level),axis-8,point.y);
+      }
+    }
+    ctx.font = 'bold 13px Arial, "PingFang SC", "Microsoft YaHei", sans-serif';
+    const badge = topLevel+' 层 顶层';
+    const badgeWidth = ctx.measureText(badge).width+14;
+    const badgeLeft = Math.max(5,axis-badgeWidth-5);
+    ctx.fillStyle = '#ffd58b';
+    ctx.fillRect(badgeLeft,top.y-10,badgeWidth,20);
+    ctx.fillStyle = '#1d2633';
+    ctx.textAlign = 'center';
+    ctx.fillText(badge,badgeLeft+badgeWidth/2,top.y);
+
+    const balls = team.state.map(([height,color],index) => ({
+      ...project(col(index)-half,elevation(height),row(index)-half),color,index
+    })).sort((a,b) => a.depth-b.depth);
+    const radius = Math.min(24*team.zoom,scale*.35)*.88;
+    team.hits = balls;
+    team.hitRadius = radius;
+    const pickingRole = team.turn;
+    const selected = team.seats[pickingRole].selected;
+    const openingProgress = team.bloomAt ? Math.min(1, Math.max(0, (performance.now()-team.bloomAt)/900)) : 0;
+    for (const {x,y,color,index} of balls) {
+      const extent = radius*96/47;
+      ctx.save();
+      ctx.translate(x,y);
+      ctx.globalAlpha=1-openingProgress;
+      ctx.drawImage(buds[color],-extent/2,-extent/2,extent,extent);
+      if (openingProgress>0) {
+        ctx.globalAlpha=openingProgress;
+        const spread=extent*(.78+.4*openingProgress);
+        ctx.drawImage(blossoms[color],-spread/2,-spread/2,spread,spread);
+      }
+      ctx.restore();
+      if(team.highlight && (index===team.highlight.index || team.highlight.affected.includes(index))){
+        ctx.save();
+        if(index!==team.highlight.index)ctx.setLineDash([4,3]);
+        ctx.beginPath();ctx.arc(x,y,radius+3,0,Math.PI*2);
+        ctx.strokeStyle=index===team.highlight.index?'#ffd470':'#9effff';ctx.lineWidth=3;ctx.stroke();ctx.restore();
+      }
+      if (canPick(team,pickingRole) && index === selected) {
+        ctx.setLineDash([]);
+        ctx.beginPath();
+        ctx.arc(x,y,radius+3,0,Math.PI*2);
+        ctx.strokeStyle = roles[pickingRole].color;
+        ctx.lineWidth = 2;
+        ctx.stroke();
+        ctx.setLineDash([]);
+      }
+    }
+  }
+
+  function canPick(team,role) {
+    return (phase === 'ready' || phase === 'racing' || (manual() && team===first && !team.bloomAt)) && team.turn === role;
+  }
+
+  function ballAt(team,event) {
+    const bounds = team.canvas.getBoundingClientRect();
+    const x = event.clientX-bounds.left;
+    const y = event.clientY-bounds.top;
+    for (let i=team.hits.length-1;i>=0;i--) {
+      const ball = team.hits[i];
+      if (Math.hypot(x-ball.x,y-ball.y) <= team.hitRadius+3) return ball;
+    }
+    return null;
+  }
+
+  function setupView(team) {
+    const {canvas,section}=team;
+    const bar=section.querySelector('.view');
+    const mode=bar.querySelector('.pan');
+    const points=new Map();
+    let gesture;
+    function repaint(){
+      const bound=(v,n)=>Math.max(-n,Math.min(n,v));
+      team.dx=bound(team.dx,canvas.clientWidth*.48*Math.max(1,team.zoom));
+      team.dy=bound(team.dy,canvas.clientHeight*.48*Math.max(1,team.zoom));
+      bar.querySelector('output').textContent=Math.round(team.zoom*100)+'%';
+      bar.querySelector('.minus').disabled=team.zoom<=.5;
+      bar.querySelector('.plus').disabled=team.zoom>=4;
+      draw(team);
+    }
+    function zoom(factor,x=0,y=0,mx=0,my=0){
+      const z=Math.max(.5,Math.min(4,team.zoom*factor));
+      team.dx=x+(team.dx-x)*z/team.zoom+mx;
+      team.dy=y+(team.dy-y)*z/team.zoom+my;
+      team.zoom=z;
+      repaint();
+    }
+    mode.onclick=()=>{
+      team.pan=!team.pan;
+      mode.setAttribute('aria-pressed',team.pan);
+    };
+    bar.querySelector('.minus').onclick=()=>zoom(1/1.2);
+    bar.querySelector('.plus').onclick=()=>zoom(1.2);
+    team.home=()=>{
+      Object.assign(team,{zoom:1,dx:0,dy:0,yaw:.55,pitch:.47,pan:false});
+      mode.setAttribute('aria-pressed','false');
+      repaint();
+    };
+    bar.querySelector('.home').onclick=canvas.ondblclick=team.home;
+    canvas.addEventListener('wheel',e=>{
+      e.preventDefault();
+      const r=canvas.getBoundingClientRect();
+      zoom(Math.exp(-Math.max(-.35,Math.min(.35,e.deltaY*(e.deltaMode?.04:.002)))),e.clientX-r.left-r.width/2,e.clientY-r.top-r.height/2);
+    },{passive:false});
+    const point=e=>({x:e.clientX,y:e.clientY});
+    function pair(){
+      const [a,b]=points.values();
+      return {x:(a.x+b.x)/2,y:(a.y+b.y)/2,d:Math.max(1,Math.hypot(a.x-b.x,a.y-b.y))};
+    }
+    canvas.oncontextmenu=e=>e.preventDefault();
+    canvas.onpointerdown=e=>{
+      if(points.size>=2)return;
+      points.set(e.pointerId,point(e));
+      canvas.setPointerCapture(e.pointerId);
+      gesture={...point(e),pan:team.pan||e.shiftKey||e.button!==0,moved:points.size>1||e.button!==0};
+    };
+    canvas.onpointermove=e=>{
+      if(!points.has(e.pointerId)){
+        canvas.classList.toggle('pickable',canPick(team,team.turn)&&Boolean(ballAt(team,e)));
+        return;
+      }
+      if(points.size===2){
+        const a=pair(),r=canvas.getBoundingClientRect();
+        points.set(e.pointerId,point(e));
+        const b=pair();
+        zoom(b.d/a.d,a.x-r.left-r.width/2,a.y-r.top-r.height/2,b.x-a.x,b.y-a.y);
+        return;
+      }
+      const dx=e.clientX-gesture.x,dy=e.clientY-gesture.y;
+      if(!gesture.moved&&Math.hypot(dx,dy)<5)return;
+      points.set(e.pointerId,point(e));
+      Object.assign(gesture,point(e),{moved:true});
+      if(gesture.pan){team.dx+=dx;team.dy+=dy;}
+      else {team.yaw-=dx*.012;team.pitch=Math.max(.04,Math.min(1.54,team.pitch+dy*.009));}
+      repaint();
+    };
+    canvas.onpointerup=canvas.onpointercancel=canvas.onlostpointercapture=e=>{
+      if(!points.delete(e.pointerId))return;
+      if(points.size){Object.assign(gesture,...points.values(),{moved:true});return;}
+      if(e.type!=='pointerup'||gesture.moved||Math.hypot(e.clientX-gesture.x,e.clientY-gesture.y)>=5||!canPick(team,team.turn))return;
+      const ball=ballAt(team,e);
+      if(ball){team.seats[team.turn].selected=ball.index;renderTeam(team);canvas.focus({preventScroll:true});}
+    };
+    canvas.onpointerleave=()=>canvas.classList.remove('pickable');
+    team.home();
+    new ResizeObserver(repaint).observe(canvas);
+  }
+  function createTeam(name,keys) {
+    const section = document.createElement('section');
+    section.className = 'team';
+    section.setAttribute('aria-label',name);
+    section.innerHTML =
+      '<div class="team-head"><h2>'+name+'</h2><div class="team-status"><span class="turn-label"></span><span class="step-count"></span></div></div>'+
+      '<div class="board"><canvas tabindex="0" aria-label="'+name+'立体灯阵，点击灯花为当前席位选花，拖动旋转"></canvas></div>'+
+      '<div class="view"><button class="pan" aria-pressed="false">平移</button><button class="minus" aria-label="缩小">−</button><output></output><button class="plus" aria-label="放大">＋</button><button class="home">复位</button><span>拖动旋转 · 滚轮或双指缩放</span></div>'+
+      '<div class="projection"><div><h3>固定正视图</h3><p class="front-status"></p><p>×n 表示重叠 · 空格表示无灯</p></div><div class="front-grid" aria-label="六行六列正视图"></div></div>'+
+      '<div class="last-action" aria-live="polite"></div><div class="consoles"></div>';
+    arena.insertBefore(section,document.querySelector('#lesson'));
+    const canvas = section.querySelector('canvas');
+    const team = {name,section,canvas,steps:0,state:opening,bloomAt:0,seats:{},turn:openingRole,hits:[],hitRadius:0,yaw:.55,pitch:.47,last:''};
+    for (const [role,definition] of Object.entries(roles)) {
+      const panel = document.createElement('div');
+      panel.className = 'console';
+      panel.dataset.role = role;
+      panel.innerHTML = '<h3>'+definition.name+'</h3><label class="selection">选花<select aria-label="'+
+        name+definition.name+'选花"></select></label><p class="ball-info"></p><div class="actions"></div>';
+      section.querySelector('.consoles').append(panel);
+      const select = panel.querySelector('select');
+      select.replaceChildren(...target.map((_,index) => new Option(ballName(index),index)));
+      const seat = {panel,select,info:panel.querySelector('.ball-info'),selected:definition.initial,buttons:{}};
+      team.seats[role] = seat;
+      select.onchange = () => {
+        if (!canPick(team,role)) return;
+        seat.selected = Number(select.value);
+        renderTeam(team);
+      };
+      definition.actions.forEach((operation,index) => {
+        const key = keys[role][index], button = document.createElement('button');
+        button.type = 'button';
+        button.dataset.operation = operation;
+        button.append(operations[operation].name+' ');
+        const hint = document.createElement('kbd');
+        hint.textContent = key.toUpperCase();
+        hint.setAttribute('aria-hidden','true');
+        button.append(hint);
+        button.setAttribute('aria-keyshortcuts',key.toUpperCase());
+        panel.querySelector('.actions').append(button);
+        seat.buttons[operation] = button;
+        button.onclick = () => { if (phase === 'racing'||manual()) applyMove(team,role,operation); };
+        shortcuts[key] = {team,role,operation};
+      });
+    }
+    setupView(team);
+    return team;
+  }
+
+  const teams = [
+    createTeam('甲队',{color:['q','w'],height:['e','r']}),
+    createTeam('乙队',{color:['u','i'],height:['o','p']})
+  ];
+
+  const sim=document.querySelector('#sim'), panel=document.querySelector('#lesson');
+  const first=teams[0], seek=panel.querySelector('input'), play=panel.querySelector('#play');
+  const speed=panel.querySelector('select'),take=panel.querySelector('#take');
+  const manual=()=>phase==='practice';
+  const simulated=()=>manual()||phase==='lesson';
+  // Signed one-based lamp indices. Even offsets change color, odd offsets change height.
+  const moves=[8,-34,10,19,-16,4,29,-17,27,-24,15,-15,20,26,-26,-5,29,18,24,-22,-35,-13,5,-3,-11,-3,12,-36,-19,-27,8,7,-7,-32,32,-24,32,-8,-2,19,29,33,12,2,-33,31,27,16,8,-12,-7,-29,1,1,1,-1,1,1,1,-1,1,1,-2,-1,-4,1,-4,-1,-4,1,-4,-1,-7,1,8,-1,-9,1,10,-1,12,1,15,-1,17,1,17,-1,17,1,-18,-1,-18,1,-18,-1,-19,1,-19,-1,20,1,20,-1,20,1,20,-1,-21,1,-23,-1,-23,1,-23,-1,-23,1,-23,-1,24,1,24,-1,25,1,-26,-1,27,1,-28,-1,-28,1,29,-1,29,1,-30,-1,-31,1,-31,-1,-31,1,32,-1,32,1,-33,-1,36,1,36,-1,1,13,1,-14,1,15,1,-16,1,17,1,-18,1,-19,1,20,1,-21,1,22,1,-23,1,24,1,25,1,25,1,-26,1,-26,1,27,1,27,1,-28,1,-28,1,29,1,29,1,-30,1,-30,1,-31,1,-31,1,32,1,32,1,-33,1,-33,1,34,1,34,1,-35,1,-35,1,36,1,36];
+  const frames=[{state:opening,last:'初始盘面',affected:[]}];
+  moves.forEach((n,k)=>{
+    const index=Math.abs(n)-1,op=(k%2?['down','up']:['prev','next'])[+(n>0)];
+    const before=frames[k].state,state=move(before,index,op);
+    if(state===before)throw Error('无效演示步骤 '+(k+1));
+    const affected=affectedNeighbors(before,state,index);
+    frames.push({state,index,affected,last:ballName(index)+' · '+operations[op].name+' · 联动 '+affected.length+' 盏'});
+  });
+  if(!won(frames[moves.length].state))throw Error('演示未完成');
+  let timer=null, history=[],resumeAt=0;
+  const projection=first.section.querySelector('.projection'), consoles=first.section.querySelector('.consoles');
+  seek.max=moves.length;
+  function pause(){
+    clearInterval(timer);timer=null;play.textContent=first.steps===moves.length?'重播':'播放';
+  }
+  function layout(){
+    const active=simulated();
+    sim.disabled=phase==='racing'||active;
+    teams[1].section.hidden=active;
+    panel.hidden=!active;
+    document.body.classList.toggle("studying",active);
+    arena.classList.toggle('solo',active);
+    first.section.querySelector('h2').textContent=active?(manual()?'自主练习':'模拟作答'):'甲队';
+    if(active){
+      if(projection.parentNode!==panel)panel.append(projection,consoles);
+      consoles.hidden=!manual();
+      panel.querySelector('#transport').hidden=manual();
+      panel.querySelector('#undo').hidden=!manual();
+      take.textContent=manual()?'返回演示':'接手练习';
+    }else{
+      first.section.querySelector('.last-action').before(projection);
+      first.section.append(consoles);consoles.hidden=false;
+    }
+  }
+  function showStep(n){
+    const frame=frames[n];
+    Object.assign(first,{state:frame.state,steps:n,last:frame.last,turn:n%2?'height':'color',bloomAt:0});
+    first.highlight=frame;
+    seek.value=n;
+    panel.querySelector('strong').textContent='第 '+n+' / '+moves.length+' 步';
+    panel.querySelector('#back').disabled=!n;
+    panel.querySelector('#forward').disabled=n===moves.length;
+    if(n===moves.length){pause();bloom(first);}
+    else if(!timer)play.textContent='播放';
+    render(n===moves.length?'作答完成！正视图每行、每列六色各一盏。':'金圈标出本步操作的花灯，虚线圈标出联动花灯。可随时接手练习。');
+  }
+  function autoplay(){
+    if(first.steps===moves.length)showStep(0);
+    pause();
+    play.textContent='暂停';
+    timer=setInterval(()=>showStep(first.steps+1),850/Number(speed.value));
+  }
+  sim.onclick=()=>{resetRound();phase='lesson';showStep(0);autoplay();};
+  play.onclick=()=>timer?pause():autoplay();
+  speed.onchange=()=>{if(timer)autoplay();};
+  seek.oninput=()=>{pause();showStep(Number(seek.value));};
+  panel.querySelector('#back').onclick=()=>{pause();showStep(first.steps-1);};
+  panel.querySelector('#forward').onclick=()=>{pause();showStep(first.steps+1);};
+  panel.querySelector('#exit').onclick=resetRound;
+  take.onclick=()=>{
+    pause();
+    if(manual()){phase='lesson';showStep(resumeAt);return;}
+    resumeAt=first.steps;history=[];
+    if(resumeAt===moves.length)showStep(0);
+    phase='practice';first.highlight=null;
+    first.last='点击花灯选中，再选择本轮操作。';
+    practiceStatus();
+  };
+  function practiceStatus(){
+    panel.querySelector('#undo').disabled=!history.length;
+    render(won(first.state)?'练习完成！六色各一盏，花灯绽放。':'已练习 '+history.length+' 步 · 轮到'+roles[first.turn].name+'。返回演示将恢复接手前的盘面。');
+  }
+  panel.querySelector('#undo').onclick=()=>{
+    const prev=history.pop();
+    if(!prev)return;
+    Object.assign(first,prev,{bloomAt:0});
+    first.seats[first.turn].selected=prev.index;
+    practiceStatus();
+  };
+  function renderTeam(team) {
+    team.section.dataset.result = winner === team ? 'winner' : '';
+    team.section.querySelector('.step-count').textContent = team.steps+' 步';
+    const turnLabel=team.section.querySelector('.turn-label');
+    const turnVisible = canPick(team,team.turn);
+    const shownRole = team.turn;
+    turnLabel.dataset.role = turnVisible ? shownRole : '';
+    if (turnVisible) {
+      const label = phase === 'ready' ? '先手' : '操作中';
+      turnLabel.textContent = roles[shownRole].name+label;
+    } else {
+      turnLabel.textContent = simulated() ? (team.bloomAt?'作答完成':manual()?'练习中':team.steps?roles[team.turn===openingRole?'height':'color'].name:'初始盘面') : winner === team ? '获胜' : phase === 'finished' ? '比赛结束' : phase === 'preview' ? '效果预览' : '等待比赛';
+    }
+    const notice = phase === 'preview'
+      ? (team === teams[0] ? '满足判胜条件，花灯绽放' : '开局盘面')
+      : '点花朵选花，拖动旋转';
+    team.section.querySelector('.last-action').textContent = team.last || notice;
+    for (const [role,seat] of Object.entries(team.seats)) {
+      seat.panel.dataset.active = String(turnVisible && shownRole === role);
+      const [height,color] = team.state[seat.selected];
+      seat.select.value = String(seat.selected);
+      seat.select.disabled = !canPick(team,role);
+      seat.info.textContent = height+' 层 · '+colorNames[color]+'色';
+      for (const [operation,button] of Object.entries(seat.buttons)) {
+        const reason = blockedReason(team.state,seat.selected,operation);
+        button.disabled = phase === 'ready' || !canPick(team,role) || Boolean(reason);
+        button.title = reason;
+      }
+    }
+    renderProjection(team);
+    draw(team);
+  }
+
+  function updateClock() {
+    const elapsed = phase === 'racing' ? performance.now()-startedAt : duration;
+    const tenths = Math.floor(elapsed/100);
+    const minutes = String(Math.floor(tenths/600)).padStart(2,'0');
+    const seconds = String(Math.floor(tenths/10)%60).padStart(2,'0');
+    clock.textContent = minutes+':'+seconds+'.'+tenths%10;
+  }
+
+  function render(message) {
+    raceMessage.textContent = message;
+    layout();clock.hidden = simulated() || phase === 'preview';
+    start.disabled = phase !== 'ready';
+    demo.disabled = simulated() || phase === 'racing' || phase === 'preview';
+    demoPanel.hidden = phase !== 'preview';
+    teams.forEach(renderTeam);
+    updateClock();
+  }
+
+  function resetRound() {
+    pause();first.highlight=null;history=[];
+    phase = 'ready';
+    winner = null;
+    duration = 0;
+    for (const team of teams) {
+      team.state = opening;
+      team.bloomAt = 0;
+      team.steps = 0;
+      team.turn = openingRole;
+      team.last = '';
+      for (const [role,seat] of Object.entries(team.seats)) seat.selected = roles[role].initial;
+    }
+    render('两队题面相同，请点击「开始比赛」');
+  }
+
+  function affectedNeighbors(before,after,index) {
+    return after.flatMap(([h,c],i) => i !== index && (h !== before[i][0] || c !== before[i][1]) ? [i] : []);
+  }
+
+  function applyMove(team, role, operation) {
+    if ((phase !== 'racing' && !(manual() && team===first && !team.bloomAt)) || role !== team.turn || operations[operation]?.role !== role) return false;
+    const index = team.seats[role].selected;
+    const previous = team.state;
+    const next = move(previous,index,operation);
+    if (next === previous) return false;
+    if(manual())history.push({state:previous,steps:team.steps,turn:role,last:team.last,index});
+    team.state = next;
+    team.steps++;
+    team.turn = alternateRole[role];
+    const affected = affectedNeighbors(previous,next,index).length;
+    const effect = role === 'color' ? '相邻花朵升降' : '相邻花朵换色';
+    team.last = roles[role].name+' · '+ballName(index)+' '+operations[operation].name+' · '+affected+' 朵'+effect;
+    if(manual()){if(won(team.state))bloom(team);practiceStatus();}
+    else if (phase === 'racing' && won(team.state)) {
+      duration = performance.now()-startedAt;
+      phase = 'finished';
+      winner = team;
+      bloom(team);
+      render(team.name+'获胜！正视图每行每列六色各一盏，花灯绽放！');
+    } else {
+      renderTeam(team);
+    }
+    return true;
+  }
+
+  function startPreview() {
+    if (phase === 'racing') return;
+    resetRound();
+    phase = 'preview';
+    teams[0].state = target;
+    bloom(teams[0]);
+    render('完成效果：正视图六色各一盏，花灯绽放。');
+  }
+
+  start.onclick = () => {
+    if (phase !== 'ready') return;
+    phase = 'racing';
+    startedAt = performance.now();
+    render('两队同时开赛。每队从换色位开始，两席轮流各走一步。');
+  };
+  document.querySelector('#reset').onclick = resetRound;
+  demo.onclick = startPreview;
+  document.querySelector('#demo-exit').onclick = () => {
+    resetRound();
+    demo.focus();
+  };
+  document.addEventListener('keydown',event => {
+    if ((phase !== 'racing' && !manual()) || event.repeat || event.altKey || event.ctrlKey || event.metaKey || event.target.closest?.('select, input, textarea')) return;
+    const command = shortcuts[event.key.toLowerCase()];
+    if (!command) return;
+    event.preventDefault();
+    applyMove(command.team,command.role,command.operation);
+  });
+  setInterval(() => { if (phase === 'racing') updateClock(); },100);
+  resetRound();
+})();
+</script>
+</body>
+</html>
+
