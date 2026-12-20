@@ -42,11 +42,6 @@ button:focus-visible,select:focus-visible,summary:focus-visible{outline:2px soli
 .turn-label[data-role="color"]{color:var(--color-role)}
 .turn-label[data-role="height"]{color:var(--height-role)}
 canvas.pickable{cursor:pointer}
-.projection{display:grid;grid-template-columns:1fr auto;gap:12px;align-items:center;margin-top:10px;padding:10px;border:1px solid var(--edge);border-radius:9px;background:#0b1729}
-.projection h3{color:#e6f1ff;margin-bottom:5px}.projection p{font-size:.84rem;color:var(--muted)}
-.front-grid{display:grid;grid-template-columns:repeat(6,clamp(18px,3.6vw,30px));gap:3px}
-.front-cell{aspect-ratio:1;display:grid;place-items:center;font-weight:750;font-size:clamp(10px,1.5vw,13px);background:#202e46;color:white;border:1px solid #4c607e;border-radius:3px;line-height:1}
-.front-cell[data-count="1"]{color:#151626;border-color:#ffffff50}.front-cell:not([data-count="0"]):not([data-count="1"]){color:#ffdb87;background:#52313d;border-color:#f0b56c}
 
 .step-count,.last-action{color:var(--muted)}
 .board{height:clamp(285px,41vh,440px);background:radial-gradient(ellipse at 50% 74%,#2b466d,#101b30 72%);border:1px solid #374a67;border-radius:9px;overflow:hidden}
@@ -265,25 +260,6 @@ details p{margin-top:8px}
     requestAnimationFrame(frame);
   }
 
-  function renderProjection(team) {
-    const cells = frontProjection(team.state);
-    const grid = (team===first?projection:team.section).querySelector('.front-grid');
-    grid.replaceChildren(...cells.flatMap((line,y) => line.map((colors,x) => {
-      const cell = document.createElement('div');
-      cell.className='front-cell';
-      cell.dataset.count=String(colors.length);
-      cell.title=`第 ${y+1} 行 第 ${x+1} 列：${colors.length ? colors.map(c=>colorNames[c]).join('、') : '空'}`;
-      if (colors.length === 1) {
-        cell.style.background=palette[colors[0]];
-        cell.textContent=colorNames[colors[0]];
-      } else if (colors.length > 1) {
-        cell.textContent='×'+colors.length;
-      }
-      return cell;
-    })));
-    const occupied=cells.flat().filter(cell=>cell.length===1).length;
-    (team===first?projection:team.section).querySelector('.front-status').textContent=won(team.state)?'六色判胜 · 已满足':`单灯格 ${occupied}/36`;
-  }
 
   function draw(team) {
     const canvas = team.canvas;
@@ -525,7 +501,6 @@ details p{margin-top:8px}
       '<div class="team-head"><h2>'+name+'</h2><div class="team-status"><span class="turn-label"></span><span class="step-count"></span></div></div>'+
       '<div class="board"><canvas tabindex="0" aria-label="'+name+'立体灯阵，点击灯花为当前席位选花，拖动旋转"></canvas></div>'+
       '<div class="view"><button class="pan" aria-pressed="false">平移</button><button class="minus" aria-label="缩小">−</button><output></output><button class="plus" aria-label="放大">＋</button><button class="home">复位</button><span>拖动旋转 · 滚轮或双指缩放</span></div>'+
-      '<div class="projection"><div><h3>固定正视图</h3><p class="front-status"></p><p>×n 表示重叠 · 空格表示无灯</p></div><div class="front-grid" aria-label="六行六列正视图"></div></div>'+
       '<div class="last-action" aria-live="polite"></div><div class="consoles"></div>';
     arena.insertBefore(section,document.querySelector('#lesson'));
     const canvas = section.querySelector('canvas');
@@ -588,7 +563,7 @@ details p{margin-top:8px}
   });
   if(!won(frames[moves.length].state))throw Error('演示未完成');
   let timer=null, history=[],resumeAt=0;
-  const projection=first.section.querySelector('.projection'), consoles=first.section.querySelector('.consoles');
+  const consoles=first.section.querySelector('.consoles');
   seek.max=moves.length;
   function pause(){
     clearInterval(timer);timer=null;play.textContent=first.steps===moves.length?'重播':'播放';
@@ -602,13 +577,12 @@ details p{margin-top:8px}
     arena.classList.toggle('solo',active);
     first.section.querySelector('h2').textContent=active?(manual()?'自主练习':'模拟作答'):'甲队';
     if(active){
-      if(projection.parentNode!==panel)panel.append(projection,consoles);
+      if(consoles.parentNode!==panel)panel.append(consoles);
       consoles.hidden=!manual();
       panel.querySelector('#transport').hidden=manual();
       panel.querySelector('#undo').hidden=!manual();
       take.textContent=manual()?'返回演示':'接手练习';
     }else{
-      first.section.querySelector('.last-action').before(projection);
       first.section.append(consoles);consoles.hidden=false;
     }
   }
@@ -686,7 +660,6 @@ details p{margin-top:8px}
         button.title = reason;
       }
     }
-    renderProjection(team);
     draw(team);
   }
 
