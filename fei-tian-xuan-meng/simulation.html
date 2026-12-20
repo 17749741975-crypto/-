@@ -261,15 +261,40 @@ details p{margin-top:8px}
   }
 
 
+  // Only interpolate the display. Rule checks always use integer levels.
+  function displayedHeight(team,index){
+    const h=team.state[index][0], m=team.motion;
+    return m ? m.from[index]+(h-m.from[index])*m.progress : h;
+  }
+  function beginMotion(team,ms,openAfter=false){
+    const from=team.state.map((_,i)=>displayedHeight(team,i));
+    const motion={from,previous:team.state,progress:0};
+    team.motion=motion;
+    const startTime=performance.now();
+    function tick(now){
+      if(team.motion!==motion)return;
+      const t=Math.max(0,Math.min(1,(now-startTime)/ms));
+      motion.progress=t*t*(3-2*t);
+      if(t<1)requestAnimationFrame(tick);
+      else {
+        team.motion=null;
+        if(openAfter)bloom(team);
+      }
+      draw(team);
+    }
+    requestAnimationFrame(tick);
+  }
+
   function draw(team) {
     const canvas = team.canvas;
     const {width,height} = canvas.getBoundingClientRect();
     if (!width || !height) return;
     const ratio = window.devicePixelRatio || 1;
-    canvas.width = Math.round(width*ratio);
-    canvas.height = Math.round(height*ratio);
+    if(canvas.width!==Math.round(width*ratio))canvas.width = Math.round(width*ratio);
+    if(canvas.height!==Math.round(height*ratio))canvas.height = Math.round(height*ratio);
     const ctx = canvas.getContext('2d');
     ctx.setTransform(ratio,0,0,ratio,0,0);
+    ctx.clearRect(0,0,canvas.width/ratio,canvas.height/ratio);
     const half = (size-1)/2;
     const cy = Math.cos(team.yaw);
     const sy = Math.sin(team.yaw);
@@ -358,7 +383,7 @@ details p{margin-top:8px}
     ctx.fillText(badge,badgeLeft+badgeWidth/2,top.y);
 
     const balls = team.state.map(([height,color],index) => ({
-      ...project(col(index)-half,elevation(height),row(index)-half),color,index
+      ...project(col(index)-half,elevation(displayedHeight(team,index)),row(index)-half),color,index
     })).sort((a,b) => a.depth-b.depth);
     const radius = Math.min(24*team.zoom,scale*.35)*.88;
     team.hits = balls;
@@ -370,7 +395,13 @@ details p{margin-top:8px}
       const extent = radius*96/47;
       ctx.save();
       ctx.translate(x,y);
-      ctx.globalAlpha=1-openingProgress;
+      const prior=team.motion?.previous[index][1] ?? color;
+      if(prior!==color){
+        ctx.globalAlpha=1-team.motion.progress;
+        ctx.drawImage(buds[prior],-extent/2,-extent/2,extent,extent);
+        ctx.globalCompositeOperation='lighter';
+        ctx.globalAlpha=team.motion.progress;
+      }else ctx.globalAlpha=1-openingProgress;
       ctx.drawImage(buds[color],-extent/2,-extent/2,extent,extent);
       if (openingProgress>0) {
         ctx.globalAlpha=openingProgress;
@@ -586,7 +617,9 @@ details p{margin-top:8px}
       first.section.append(consoles);consoles.hidden=false;
     }
   }
-  function showStep(n){
+  function showStep(n,animate=false){
+    if(animate)beginMotion(first,timer?710/Number(speed.value):550,n===moves.length);
+    else first.motion=null;
     const frame=frames[n];
     Object.assign(first,{state:frame.state,steps:n,last:frame.last,turn:n%2?'height':'color',bloomAt:0});
     first.highlight=frame;
@@ -594,7 +627,7 @@ details p{margin-top:8px}
     panel.querySelector('strong').textContent='第 '+n+' / '+moves.length+' 步';
     panel.querySelector('#back').disabled=!n;
     panel.querySelector('#forward').disabled=n===moves.length;
-    if(n===moves.length){pause();bloom(first);}
+    if(n===moves.length){pause();if(!animate)bloom(first);}
     else if(!timer)play.textContent='播放';
     render(n===moves.length?'作答完成！正视图每行、每列六色各一盏。':'金圈标出本步操作的花灯，虚线圈标出联动花灯。可随时接手练习。');
   }
@@ -602,14 +635,14 @@ details p{margin-top:8px}
     if(first.steps===moves.length)showStep(0);
     pause();
     play.textContent='暂停';
-    timer=setInterval(()=>showStep(first.steps+1),850/Number(speed.value));
+    timer=setInterval(()=>showStep(first.steps+1,true),850/Number(speed.value));
   }
   sim.onclick=()=>{resetRound();phase='lesson';showStep(0);autoplay();};
   play.onclick=()=>timer?pause():autoplay();
   speed.onchange=()=>{if(timer)autoplay();};
   seek.oninput=()=>{pause();showStep(Number(seek.value));};
-  panel.querySelector('#back').onclick=()=>{pause();showStep(first.steps-1);};
-  panel.querySelector('#forward').onclick=()=>{pause();showStep(first.steps+1);};
+  panel.querySelector('#back').onclick=()=>{pause();showStep(first.steps-1,true);};
+  panel.querySelector('#forward').onclick=()=>{pause();showStep(first.steps+1,true);};
   panel.querySelector('#exit').onclick=resetRound;
   take.onclick=()=>{
     pause();
@@ -627,6 +660,7 @@ details p{margin-top:8px}
   panel.querySelector('#undo').onclick=()=>{
     const prev=history.pop();
     if(!prev)return;
+    beginMotion(first,480);
     Object.assign(first,prev,{bloomAt:0});
     first.seats[first.turn].selected=prev.index;
     practiceStatus();
@@ -682,7 +716,7 @@ details p{margin-top:8px}
   }
 
   function resetRound() {
-    pause();first.highlight=null;history=[];
+    pause();first.motion=null;first.highlight=null;history=[];
     phase = 'ready';
     winner = null;
     duration = 0;
@@ -708,6 +742,7 @@ details p{margin-top:8px}
     const next = move(previous,index,operation);
     if (next === previous) return false;
     if(manual())history.push({state:previous,steps:team.steps,turn:role,last:team.last,index});
+    if(manual())beginMotion(team,480);
     team.state = next;
     team.steps++;
     team.turn = alternateRole[role];
